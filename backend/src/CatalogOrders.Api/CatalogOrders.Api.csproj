@@ -5,4 +5,8 @@
     <ProjectReference Include="..\CatalogOrders.Infrastructure\CatalogOrders.Infrastructure.csproj" />
     <ProjectReference Include="..\CatalogOrders.Contracts\CatalogOrders.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+
 </Project>

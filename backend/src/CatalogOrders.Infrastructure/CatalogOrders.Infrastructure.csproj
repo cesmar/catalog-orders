@@ -5,4 +5,8 @@
     <ProjectReference Include="..\CatalogOrders.Domain\CatalogOrders.Domain.csproj" />
     <ProjectReference Include="..\CatalogOrders.Contracts\CatalogOrders.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
+  </ItemGroup>
+
 </Project>

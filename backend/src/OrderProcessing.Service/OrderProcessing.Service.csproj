@@ -3,4 +3,8 @@
   <ItemGroup>
     <ProjectReference Include="..\CatalogOrders.Contracts\CatalogOrders.Contracts.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Swashbuckle.AspNetCore" />
+  </ItemGroup>
+
 </Project>
