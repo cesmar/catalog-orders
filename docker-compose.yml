@@ -43,6 +43,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Docker
       ConnectionStrings__CatalogDb: "Server=sqlserver;Database=db_dev_catalogOrders;User Id=catalog_app;Password=${APP_DB_PASSWORD:?Defina APP_DB_PASSWORD en .env};TrustServerCertificate=True"
       OrderService__BaseUrl: http://order-service:8080
+      Jwt__Key: ${JWT_SIGNING_KEY:?Defina JWT_SIGNING_KEY en .env}
       OrderService__ApiKey: ${ORDER_SERVICE_API_KEY:?Defina ORDER_SERVICE_API_KEY en .env}
     ports:
       - "5080:8080"

@@ -18,6 +18,9 @@ public sealed record Error(
     public static Error Forbidden(string code, string message) =>
         new(code, message, ErrorType.Forbidden);
 
+    public static Error Unauthorized(string code, string message) =>
+        new(code, message, ErrorType.Unauthorized);
+
     public static Error Validation(IReadOnlyDictionary<string, string[]> fields) =>
         new(ValidationCode, ValidationMessage, ErrorType.Validation, fields);
 }

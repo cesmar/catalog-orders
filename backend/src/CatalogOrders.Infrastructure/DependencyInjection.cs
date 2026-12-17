@@ -1,5 +1,6 @@
 using CatalogOrders.Application.Abstractions.Authentication;
 using CatalogOrders.Application.Abstractions.Persistence;
+using CatalogOrders.Infrastructure.Authentication;
 using CatalogOrders.Infrastructure.Persistence;
 using CatalogOrders.Infrastructure.Persistence.Interceptors;
 using CatalogOrders.Infrastructure.Services;
@@ -23,6 +24,8 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<ICurrentUser, SystemCurrentUser>();
         services.AddScoped<AuditableEntityInterceptor>();
+        services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
+        services.AddSingleton<ITokenService, JwtTokenService>();
 
         services.AddDbContext<ApplicationDbContext>((provider, options) => options
             .UseSqlServer(connectionString)
