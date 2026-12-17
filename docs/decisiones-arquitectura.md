@@ -1,7 +1,9 @@
 # Decisiones de arquitectura y supuestos
 
 Reto técnico VIKTALEA — Catálogo y órdenes con arquitectura multi-servicio
-Versión 1.2 — 17/12/2026
+Versión 1.3 — 17/12/2026
+
+Cambios v1.3: esquemas `Cat` y `Sale` (antes `Catalog` y `Sales`) y base de datos `db_dev_catalogOrders`, alineados con los scripts de `db/init/`; índices de `OrderDetail` en la sección 4.
 
 Cambios v1.2: D21 (filtro y paginación de órdenes), D22 (estrategia de pruebas), D23 (ejecución sin Docker), sección 8 (pantallas del frontend), CI como opcional.
 
@@ -28,7 +30,7 @@ Frase resumen: la API principal es dueña del flujo y de los datos; el servicio 
 | N.° | Decisión | Alternativas descartadas | Motivo |
 |---|---|---|---|
 | D1 | .NET 8 en ambos servicios, SDK fijado con `global.json` | .NET 10 | Lo exige el enunciado (ver supuesto S6) |
-| D2 | El servicio interno lee precios y stock directamente de la BD, con un usuario de solo lectura (`SELECT` sobre el esquema `Catalog`) | (a) Que la API le envíe precios y stock: el servicio quedaría como calculadora sin información propia. (b) Que el servicio llame a la API: dependencia circular | Cumple "obtener información necesaria para el cálculo" sin acoplar los servicios por HTTP en ambos sentidos. El costo, BD compartida, se acota con mínimo privilegio |
+| D2 | El servicio interno lee precios y stock directamente de la BD, con un usuario de solo lectura (`SELECT` sobre el esquema `Cat`) | (a) Que la API le envíe precios y stock: el servicio quedaría como calculadora sin información propia. (b) Que el servicio llame a la API: dependencia circular | Cumple "obtener información necesaria para el cálculo" sin acoplar los servicios por HTTP en ambos sentidos. El costo, BD compartida, se acota con mínimo privilegio |
 | D3 | El servicio interno usa Dapper con una consulta propia; no referencia el `DbContext` ni las entidades de la API | Compartir el proyecto de infraestructura | Mantiene los servicios independientes en código; solo comparten el contrato |
 | D4 | Contratos entre servicios en un proyecto `Contracts` compartido | Cliente generado desde OpenAPI | Detecta en compilación los cambios de contrato. Para dos servicios en un mismo repositorio no compensa generar código |
 | D5 | Comunicación por HTTP/JSON con `HttpClient` tipado, timeout y resiliencia estándar (`Microsoft.Extensions.Http.Resilience`) | gRPC, mensajería | Lo más simple de demostrar y probar. El reintento es seguro porque procesar una orden no tiene efectos secundarios |
@@ -64,16 +66,18 @@ Policies: `CatalogWrite` (Admin), `OrderWrite` (Admin, Operador), `OrderCancel` 
 
 ## 4. Modelo de datos
 
+Base de datos: `db_dev_catalogOrders`. `Order` es palabra reservada: en T-SQL siempre `[Sale].[Order]`.
+
 | Esquema | Tabla | Campos principales |
 |---|---|---|
 | Sec | Role | Id (fijo: 1 Admin, 2 Operador), Name |
 | Sec | AppUser | Id, UserName (único), PasswordHash, FullName, RoleId, IsActive, auditoría |
-| Catalog | Category | Id, Name (único), IsActive, auditoría |
-| Catalog | Product | Id, Name, Description, Price `decimal(18,2)` (> 0), Stock `int` (>= 0), CategoryId, IsActive, auditoría |
-| Sales | Order | Id, OrderDate, Status (1/2), Total `decimal(18,2)`, auditoría |
-| Sales | OrderDetail | Id, OrderId, ProductId, ProductName, Quantity (> 0), UnitPrice, Subtotal |
+| Cat | Category | Id, Name (único), IsActive, auditoría |
+| Cat | Product | Id, Name, Description, Price `decimal(18,2)` (> 0), Stock `int` (>= 0), CategoryId, IsActive, auditoría |
+| Sale | Order | Id, OrderDate, Status (1/2), Total `decimal(18,2)`, auditoría |
+| Sale | OrderDetail | Id, OrderId, ProductId, ProductName, Quantity (> 0), UnitPrice, Subtotal |
 
-Índices: `Product(CategoryId, IsActive)`, `Order(OrderDate)`. Fechas en UTC; el frontend las muestra en hora de Lima.
+Índices: `Product(CategoryId, IsActive)`, `Order(OrderDate)`, `OrderDetail(OrderId)` y único `OrderDetail(OrderId, ProductId)` (S3). Fechas en UTC; el frontend las muestra en hora de Lima.
 
 ## 5. Flujo de registro de una orden
 

@@ -1,7 +1,8 @@
 # Bloque 1 — Base de la solución
 
-Instrucciones para Claude Code. Reto VIKTALEA, versión 1.1 — 17/12/2026.
+Instrucciones para Claude Code. Reto VIKTALEA, versión 1.2 — 17/12/2026.
 
+Cambios v1.2 (sección C): base de datos `db_dev_catalogOrders`, esquemas `Sec`, `Cat` y `Sale`; el `GRANT` a `order_reader` pasa a `02_schemas.sql`.
 Cambios v1.1 (sección E): `db-init` usa la misma imagen de SQL Server y corre `db/init/run.sh` con los scripts 01 a 05; puertos locales para ejecutar sin Docker (D23).
 Tiempo estimado: 2 h. Referencia obligatoria: `docs/decisiones-arquitectura.md`.
 
@@ -80,8 +81,8 @@ Sin migraciones de EF Core ni `EnsureCreated`. El esquema vive en `db/init/`, nu
 
 | Script | Contenido |
 |---|---|
-| `01_database_and_logins.sql` | Crea la BD `CatalogOrders` si no existe. Logins y usuarios `catalog_app` (`db_datareader` + `db_datawriter`) y `order_reader` (`GRANT SELECT ON SCHEMA::Catalog`). Contraseñas como variables de `sqlcmd` (`$(AppPassword)`, `$(ReaderPassword)`), nunca escritas en el script |
-| `02_schemas.sql` | Esquemas `Sec`, `Catalog`, `Sales` |
+| `01_database_and_logins.sql` | Crea la BD `db_dev_catalogOrders` si no existe. Logins y usuarios `catalog_app` (`db_datareader` + `db_datawriter`) y `order_reader` (su permiso se otorga en `02_schemas.sql`). Contraseñas como variables de `sqlcmd` (`$(AppPassword)`, `$(ReaderPassword)`), nunca escritas en el script |
+| `02_schemas.sql` | Esquemas `Sec`, `Cat`, `Sale` y `GRANT SELECT ON SCHEMA::Cat TO order_reader` |
 | `03_tables.sql` | Tablas del modelo (sección 4 del documento de decisiones) |
 | `04_seed_catalog.sql` | Roles, categorías y productos |
 | `05_seed_users.sql` | Usuarios de prueba (se escribe en el bloque 2) |
@@ -94,7 +95,7 @@ Reglas de los scripts:
 - Seed: roles 1 Admin y 2 Operador; 4 categorías (una inactiva sin productos activos); 12 productos con al menos uno con stock 0, uno inactivo y uno con stock 2 para probar el 409.
 
 En la API:
-- Entidades a mano y `IEntityTypeConfiguration` mapeadas a esas tablas (`ToTable("Product", "Catalog")`, precisión, longitudes).
+- Entidades a mano y `IEntityTypeConfiguration` mapeadas a esas tablas (`ToTable("Product", "Cat")`, `ToTable("Order", "Sale")`, precisión, longitudes).
 - La API no toca el esquema al arrancar; solo el health check verifica la conexión.
 
 **Verificación:**
@@ -146,7 +147,7 @@ Ambos servicios exponen `GET /health` (la API incluye el chequeo de BD).
 2. `GET http://localhost:5080/health` responde 200 y Swagger de la API abre.
 5. Sin Docker: con la BD del compose arriba, `dotnet run` de ambos proyectos levanta la API en 5080 y el servicio interno en 5090 (`GET http://localhost:5090/health` responde 200).
 3. Desde el host, el servicio interno no es accesible; desde el contenedor `api` sí (`curl http://order-service:8080/health`).
-4. Conectado como `order_reader`, un `SELECT` sobre `Catalog.Product` funciona y un `INSERT` falla por permisos.
+4. Conectado como `order_reader`, un `SELECT` sobre `Cat.Product` funciona y un `INSERT` falla por permisos.
 
 ## Fuera de este bloque
 
