@@ -1,9 +1,11 @@
 using CatalogOrders.Api.Authentication;
+using CatalogOrders.Api.Authorization;
 using CatalogOrders.Api.ExceptionHandling;
 using CatalogOrders.Api.Health;
 using CatalogOrders.Api.Middleware;
 using CatalogOrders.Api.Validation;
 using CatalogOrders.Application;
+using CatalogOrders.Application.Abstractions.Authentication;
 using CatalogOrders.Application.Abstractions.Results;
 using CatalogOrders.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
@@ -81,6 +83,9 @@ builder.Services.AddSwaggerGen(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddJwtAuthentication(builder.Configuration);
+builder.Services.AddAuthorizationPolicies();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 

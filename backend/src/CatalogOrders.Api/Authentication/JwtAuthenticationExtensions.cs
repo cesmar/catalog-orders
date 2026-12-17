@@ -1,7 +1,6 @@
 using System.Text;
 using CatalogOrders.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
@@ -44,10 +43,6 @@ public static class JwtAuthenticationExtensions
                     RoleClaimType = "role"
                 };
             });
-
-        // Everything requires a signed-in user unless marked with AllowAnonymous.
-        services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
         return services;
     }

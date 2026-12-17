@@ -3,7 +3,6 @@ using CatalogOrders.Application.Abstractions.Persistence;
 using CatalogOrders.Infrastructure.Authentication;
 using CatalogOrders.Infrastructure.Persistence;
 using CatalogOrders.Infrastructure.Persistence.Interceptors;
-using CatalogOrders.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,7 +21,6 @@ public static class DependencyInjection
                 "Configúrala con user-secrets o con la variable de entorno ConnectionStrings__CatalogDb.");
 
         services.AddSingleton(TimeProvider.System);
-        services.AddScoped<ICurrentUser, SystemCurrentUser>();
         services.AddScoped<AuditableEntityInterceptor>();
         services.AddSingleton<IPasswordHasher, BCryptPasswordHasher>();
         services.AddSingleton<ITokenService, JwtTokenService>();
