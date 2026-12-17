@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\CatalogOrders.Application\CatalogOrders.Application.csproj" />
+    <ProjectReference Include="..\CatalogOrders.Domain\CatalogOrders.Domain.csproj" />
+    <ProjectReference Include="..\CatalogOrders.Contracts\CatalogOrders.Contracts.csproj" />
+  </ItemGroup>
+</Project>

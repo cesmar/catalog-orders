@@ -1,0 +1,119 @@
+# Decisiones de arquitectura y supuestos
+
+Reto técnico VIKTALEA — Catálogo y órdenes con arquitectura multi-servicio
+Versión 1.2 — 17/12/2026
+
+Cambios v1.2: D21 (filtro y paginación de órdenes), D22 (estrategia de pruebas), D23 (ejecución sin Docker), sección 8 (pantallas del frontend), CI como opcional.
+
+## 1. Vista general
+
+```
+Angular ──HTTP + JWT──▶ API principal (.NET 8) ──HTTP + API key──▶ Servicio interno (.NET 8)
+                              │                                          │
+                              │ lectura y escritura (usuario app)        │ solo lectura (usuario order_reader)
+                              └────────────────▶ SQL Server ◀────────────┘
+```
+
+| Componente | Responsabilidad | No hace |
+|---|---|---|
+| Frontend (Angular) | Login, sesión, pantallas de categorías, productos, registro y detalle de órdenes, validaciones de formulario | Llamar al servicio interno, calcular totales |
+| API principal | Autenticación y autorización, CRUD, consultas, orquestación del registro de órdenes, persistencia, errores HTTP, auditoría | Calcular importes ni decidir si hay stock para una orden |
+| Servicio interno | Validar la orden (ítems, cantidades, productos, stock) y calcular subtotales y total | Guardar datos, atender usuarios finales |
+| SQL Server | Persistir todo; inicialización reproducible con Docker Compose | — |
+
+Frase resumen: la API principal es dueña del flujo y de los datos; el servicio interno es dueño del cálculo y la validación de la orden.
+
+## 2. Decisiones
+
+| N.° | Decisión | Alternativas descartadas | Motivo |
+|---|---|---|---|
+| D1 | .NET 8 en ambos servicios, SDK fijado con `global.json` | .NET 10 | Lo exige el enunciado (ver supuesto S6) |
+| D2 | El servicio interno lee precios y stock directamente de la BD, con un usuario de solo lectura (`SELECT` sobre el esquema `Catalog`) | (a) Que la API le envíe precios y stock: el servicio quedaría como calculadora sin información propia. (b) Que el servicio llame a la API: dependencia circular | Cumple "obtener información necesaria para el cálculo" sin acoplar los servicios por HTTP en ambos sentidos. El costo, BD compartida, se acota con mínimo privilegio |
+| D3 | El servicio interno usa Dapper con una consulta propia; no referencia el `DbContext` ni las entidades de la API | Compartir el proyecto de infraestructura | Mantiene los servicios independientes en código; solo comparten el contrato |
+| D4 | Contratos entre servicios en un proyecto `Contracts` compartido | Cliente generado desde OpenAPI | Detecta en compilación los cambios de contrato. Para dos servicios en un mismo repositorio no compensa generar código |
+| D5 | Comunicación por HTTP/JSON con `HttpClient` tipado, timeout y resiliencia estándar (`Microsoft.Extensions.Http.Resilience`) | gRPC, mensajería | Lo más simple de demostrar y probar. El reintento es seguro porque procesar una orden no tiene efectos secundarios |
+| D6 | Protección entre servicios: header `X-Api-Key` comparado en tiempo constante + el servicio interno no publica puertos en Docker Compose | JWT con client credentials, mTLS | Proporcional al reto: dos capas (secreto compartido y aislamiento de red) sin depender de un proveedor de identidad |
+| D7 | Stock: se descuenta al registrar la orden con `UPDATE ... WHERE Stock >= @cantidad` dentro de la transacción que guarda la orden. Si alguna fila no se actualiza, se revierte todo y se responde 409 | Confiar solo en la validación previa del servicio interno | Entre la validación y el guardado otra orden puede consumir el stock; el `UPDATE` condicional cierra esa ventana sin bloqueos explícitos |
+| D8 | El detalle guarda nombre y precio unitario del producto al momento de la orden | Leer el precio actual del producto | Un cambio de precio posterior no altera órdenes ya registradas |
+| D9 | Estados de orden: `Registrada` (1) y `Anulada` (2), `tinyint` + `CHECK` y enum en C#. Anular devuelve el stock en la misma transacción. Solo se anula una orden `Registrada` | Tabla de estados; un solo estado | Dos estados cubren el ciclo mínimo; una tabla de estados no aporta en este tamaño |
+| D10 | Roles en BD (`Role` con IDs fijos, `AppUser.RoleId`, un rol por usuario). Permisos como policies en código | Tabla de permisos | La matriz vive en un solo lugar (registro de policies) sin modelar permisos que el reto no pide |
+| D11 | Categoría con productos activos: no se puede desactivar (409). Tampoco se puede crear ni activar un producto en una categoría inactiva. No hay borrado físico | Desactivar en cascada | Es la opción que el enunciado propone por defecto; una cascada exigiría reglas de reactivación |
+| D12 | Reglas de negocio en servicios de aplicación (API) y en el procesador de órdenes (servicio interno); controllers solo traducen HTTP | MediatR, mediator propio | Son unos 12 casos de uso y uno solo complejo; un mediator agrega indirección que no paga su costo aquí. MediatR además cambió de licencia desde la v13 |
+| D13 | Resultados con `Result<T>` y `Error` (código, mensaje, tipo, campos), traducidos a ProblemDetails (RFC 9457). Excepciones no controladas en un manejador global | Excepciones para flujo de negocio | Respuestas uniformes; el frontend muestra errores por campo y mensajes funcionales |
+| D14 | Validación de entrada con FluentValidation en un filtro de endpoint; claves de error en camelCase | Data annotations | Reglas legibles y probables; mismas claves que usa el formulario de Angular |
+| D15 | Auditoría: `CreatedAt/By` y `UpdatedAt/By` (`datetimeoffset`, usuario del JWT) en `Category`, `Product`, `Order`, `AppUser`, asignados por un interceptor de EF Core. `OrderDetail` hereda la de la cabecera | Tabla de historial | Cubre "fecha y usuario" sin complejidad extra. Las actualizaciones masivas (`ExecuteUpdate` del stock) asignan los campos de forma explícita porque no pasan por el interceptor |
+| D16 | Logging estructurado con el proveedor JSON de consola y `X-Correlation-Id` propagado de la API al servicio interno | Serilog | Sin dependencias extra; permite seguir una orden en los logs de ambos servicios |
+| D17 | Autenticación propia: `POST /api/auth/login`, contraseña con BCrypt, JWT HS256 de 60 min, clave fuera del código. Sin refresh token | ASP.NET Core Identity, proveedor externo | Suficiente para "autenticación y autorización básica"; Identity agrega tablas y flujos que el reto no usa |
+| D18 | BD: SQL Server en Docker, inicializada con scripts T-SQL numerados (BD y usuarios, tablas, datos semilla) que ejecuta un contenedor `db-init` con `sqlcmd`. Los scripts son idempotentes. La API mapea las tablas con EF Core sin migraciones (database-first) y no modifica el esquema al arrancar | Migraciones de EF Core; DbUp | El esquema queda explícito y revisable en SQL (restricciones, índices, permisos) y se puede ejecutar igual con Docker, `sqlcmd` o SSMS. Un solo `docker compose up` deja todo listo |
+| D19 | Frontend servido por nginx en Docker, que redirige `/api` a la API principal; en desarrollo, proxy de Angular | CORS abierto | Sin CORS que configurar; el frontend solo conoce una URL |
+| D20 | Paginación con `page`, `pageSize` (máx. 50) y respuesta `{ items, page, pageSize, totalCount }` | Paginación por cursor | Es lo que necesita una tabla con paginador |
+| D21 | Historial de órdenes: `GET /api/orders?dateFrom=&dateTo=&status=&page=&pageSize=`. `dateFrom` y `dateTo` son `DateOnly` (`yyyy-MM-dd`, sin hora), opcionales e inclusivos, interpretados en hora de Lima. La API los convierte a UTC con `TimeZoneInfo` (`America/Lima`): desde `dateFrom 00:00` hasta antes de `dateTo + 1 día 00:00`. `status` admite 1 o 2; `pageSize` de 1 a 50. 400 si `dateFrom > dateTo`. Orden por `OrderDate` descendente | Recibir `DateTime` con hora desde el frontend; filtrar en UTC | El usuario piensa en días de Lima; convertir en la API evita que las órdenes de 19:00 a 23:59 caigan en el día siguiente. Lima no tiene horario de verano, pero `TimeZoneInfo` deja la regla explícita. Usa `IX_Order_OrderDate` |
+| D22 | Pruebas rápidas y enfocadas. **Unitarias (~8, < 1 s, sin BD):** procesador de órdenes del servicio interno (sin ítems, cantidad 0, repetidos, stock insuficiente, redondeo) y validadores (producto, orden, paginación). **Integración (~5):** `WebApplicationFactory` de la API + **Testcontainers.MsSql**, un solo contenedor por ejecución compartido con `ICollectionFixture`; se ejecutan los mismos scripts de `db/init/` (valida el esquema real); cada prueba crea datos con nombres únicos, sin limpieza ni Respawn. El servicio interno se reemplaza por un `HttpMessageHandler` falso en el cliente tipado. Casos: login 200 y 401; Operador 403 al crear producto; orden 201 con descuento de stock; 409 por stock insuficiente; 503 con el servicio interno caído | EF Core InMemory; BD del compose; WireMock | InMemory no valida restricciones ni transacciones reales. El contenedor tarda 20–30 s una vez y deja las pruebas aisladas. Requiere Docker para la integración (se documenta en el README) |
+| D23 | Ejecución sin Docker: API en `http://localhost:5080` y servicio interno en `http://localhost:5090` (`launchSettings.json`); `OrderService:BaseUrl` en `appsettings.Development.json`; cadenas, API key y clave JWT en `user-secrets`. Los scripts se ejecutan con `sqlcmd -v` en orden. El README tiene dos rutas: "Con Docker (recomendado)" y "Sin Docker" | Solo Docker | El enunciado no exige Docker; el evaluador no debe adivinar pasos |
+
+## 3. Matriz de permisos
+
+| Operación | Admin | Operador |
+|---|---|---|
+| Consultar categorías, productos y órdenes | Sí | Sí |
+| Crear, editar, desactivar y activar categorías y productos | Sí | No |
+| Registrar órdenes | Sí | Sí |
+| Anular órdenes | Sí | No |
+
+Policies: `CatalogWrite` (Admin), `OrderWrite` (Admin, Operador), `OrderCancel` (Admin). Toda la API exige usuario autenticado, salvo login y health.
+
+## 4. Modelo de datos
+
+| Esquema | Tabla | Campos principales |
+|---|---|---|
+| Sec | Role | Id (fijo: 1 Admin, 2 Operador), Name |
+| Sec | AppUser | Id, UserName (único), PasswordHash, FullName, RoleId, IsActive, auditoría |
+| Catalog | Category | Id, Name (único), IsActive, auditoría |
+| Catalog | Product | Id, Name, Description, Price `decimal(18,2)` (> 0), Stock `int` (>= 0), CategoryId, IsActive, auditoría |
+| Sales | Order | Id, OrderDate, Status (1/2), Total `decimal(18,2)`, auditoría |
+| Sales | OrderDetail | Id, OrderId, ProductId, ProductName, Quantity (> 0), UnitPrice, Subtotal |
+
+Índices: `Product(CategoryId, IsActive)`, `Order(OrderDate)`. Fechas en UTC; el frontend las muestra en hora de Lima.
+
+## 5. Flujo de registro de una orden
+
+1. Angular envía `POST /api/orders` con `items: [{ productId, quantity }]` y el JWT.
+2. La API valida token, policy `OrderWrite` y formato de la entrada.
+3. La API llama a `POST /internal/orders/process` con la API key y el correlation id.
+4. El servicio interno valida: al menos un ítem, cantidades > 0, sin productos repetidos, productos existentes y activos, stock suficiente. Lee precios y calcula subtotales y total.
+5. Si hay errores, responde 422 con la lista. La API los traduce a 400 (estructura) o 409 (stock o producto no disponible) con mensajes comprensibles.
+6. Si está bien, la API abre una transacción: guarda la orden y su detalle con los importes calculados y descuenta el stock con `UPDATE` condicional. Si algún descuento falla, revierte y responde 409.
+7. La API responde 201 con la orden.
+8. Si el servicio interno no responde, la API responde 503 sin exponer detalles internos.
+
+## 6. Supuestos
+
+- S1. El total y los subtotales se redondean a 2 decimales (`MidpointRounding.AwayFromZero`). Moneda única, sin impuestos.
+- S2. El precio guardado en la orden es el que leyó el servicio interno al procesarla. Si el precio cambia en los milisegundos entre el cálculo y el guardado, se mantiene el calculado.
+- S3. Un producto repetido en la misma orden se rechaza; el usuario ajusta la cantidad.
+- S4. Las órdenes no se editan; se registran o se anulan.
+- S5. El historial de órdenes es visible para todos los usuarios autenticados (no se filtra por quién la registró).
+- S6. .NET 8 terminó su soporte el 10/11/2026. Se usa porque el enunciado lo exige; migrar a .NET 10 sería la primera mejora.
+- S7. El token se guarda en `sessionStorage`: se borra al cerrar la pestaña, lo que acota el tiempo de exposición frente a `localStorage`. Ambos son accesibles desde JavaScript y por tanto vulnerables a XSS; la alternativa (cookie `HttpOnly` con protección CSRF) queda como mejora.
+- S8. Las contraseñas de los usuarios de prueba (`admin`, `operador`) están en el README y su hash BCrypt en `05_seed_users.sql`. Son datos de prueba; en un entorno real los usuarios se crean por un proceso administrativo.
+
+## 7. Deuda técnica aceptada y mejoras con más tiempo
+
+- Refresh token y revocación de sesiones.
+- Autenticación entre servicios con client credentials o mTLS en vez de API key.
+- BD separada para el servicio interno, alimentada por eventos, si el servicio creciera.
+- Control de concurrencia optimista (`rowversion`) al editar productos.
+- Pipeline de CI (`.github/workflows/ci.yml`: `dotnet build`, `dotnet test`, `npm ci && ng build`). Opcional al final del bloque 6 si queda holgura; si no entra, queda como mejora.
+
+## 8. Pantallas del frontend
+
+1. **Login:** usuario y contraseña obligatorios; botón deshabilitado y con spinner mientras envía; mensaje ante 401. Al iniciar sesión va a Productos.
+2. **Layout:** menú según rol (Admin ve crear, editar, desactivar y anular; Operador no), nombre del usuario y cerrar sesión. Un 401 en cualquier llamada lleva al login con el aviso "Sesión expirada".
+3. **Categorías:** tabla con nombre y estado; formulario en modal para crear o editar. Activar o desactivar pide confirmación; un 409 muestra el mensaje del backend.
+4. **Productos, lista:** filtros por nombre, categoría y estado, con paginador. Estado vacío ("No hay productos con esos filtros") y skeleton o spinner mientras carga.
+5. **Productos, detalle:** solo lectura con todos los campos y la auditoría (creado y modificado, por quién). El botón Editar solo aparece para Admin.
+6. **Productos, formulario:** precio > 0, stock ≥ 0 y categoría obligatoria. El selector solo lista categorías activas. Los errores por campo vienen del ProblemDetails y se muestran bajo cada campo.
+7. **Registrar orden:** buscador de productos activos con stock; líneas con cantidad y botón para quitar; no se agrega el mismo producto dos veces. El total en pantalla es referencial y lo indica. Botón deshabilitado mientras envía. Un 409 indica qué producto no tiene stock; un 503 muestra "Servicio no disponible, intenta en unos minutos".
+8. **Historial:** filtros por rango de fechas (datepicker sin hora) y estado, con paginador. Fechas mostradas en hora de Lima.
+9. **Detalle de orden:** cabecera e ítems con el precio unitario guardado. Anular solo para Admin y orden Registrada, con confirmación; luego refresca la orden.
+10. **Transversal:** interceptor de JWT y de errores, guard de autenticación y de rol, toast para éxito y errores generales.

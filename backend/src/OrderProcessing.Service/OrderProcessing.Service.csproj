@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\CatalogOrders.Contracts\CatalogOrders.Contracts.csproj" />
+  </ItemGroup>
+</Project>
