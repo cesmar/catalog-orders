@@ -1,4 +1,5 @@
 using CatalogOrders.Api.ExceptionHandling;
+using CatalogOrders.Api.Health;
 using CatalogOrders.Api.Middleware;
 using CatalogOrders.Api.Validation;
 using CatalogOrders.Application;
@@ -39,6 +40,8 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+
 var app = builder.Build();
 
 app.UseMiddleware<CorrelationIdMiddleware>();
@@ -51,6 +54,7 @@ if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Docker"))
 }
 
 app.MapControllers();
+app.MapHealthChecks("/health");
 
 app.Run();
 

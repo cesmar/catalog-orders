@@ -1,2 +1,78 @@
-# Se completa en la sección E del bloque 1.
-services: {}
+name: catalog-orders
+
+# Las variables salen del archivo .env (ver .env.example). No versionar .env.
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:?Defina SA_PASSWORD en .env}
+    ports:
+      - "14330:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  db-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      SQLCMDPASSWORD: ${SA_PASSWORD:?Defina SA_PASSWORD en .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Defina APP_DB_PASSWORD en .env}
+      READER_DB_PASSWORD: ${READER_DB_PASSWORD:?Defina READER_DB_PASSWORD en .env}
+    volumes:
+      - ./db/init:/init:ro
+    command: ["/bin/bash", "/init/run.sh"]
+    restart: "no"
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: src/CatalogOrders.Api/Dockerfile
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+      ConnectionStrings__CatalogDb: "Server=sqlserver;Database=db_dev_catalogOrders;User Id=catalog_app;Password=${APP_DB_PASSWORD:?Defina APP_DB_PASSWORD en .env};TrustServerCertificate=True"
+      OrderService__BaseUrl: http://order-service:8080
+      OrderService__ApiKey: ${ORDER_SERVICE_API_KEY:?Defina ORDER_SERVICE_API_KEY en .env}
+    ports:
+      - "5080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  # Sin puertos publicados: solo es accesible por la red interna de Compose (D6).
+  order-service:
+    build:
+      context: ./backend
+      dockerfile: src/OrderProcessing.Service/Dockerfile
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+      ConnectionStrings__CatalogDb: "Server=sqlserver;Database=db_dev_catalogOrders;User Id=order_reader;Password=${READER_DB_PASSWORD:?Defina READER_DB_PASSWORD en .env};TrustServerCertificate=True"
+      OrderService__ApiKey: ${ORDER_SERVICE_API_KEY:?Defina ORDER_SERVICE_API_KEY en .env}
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+volumes:
+  sqlserver-data:
