@@ -1,0 +1,54 @@
+# Servicio interno de procesamiento de órdenes. SOLO para ejecución local (puerto 5090).
+# En Docker el servicio no publica puertos, así que este archivo no aplica.
+#
+# La API key se toma de:
+#   - user-secrets del servicio: dotnet user-secrets list --project backend/src/OrderProcessing.Service
+#   - o ORDER_SERVICE_API_KEY del archivo .env
+# Reemplaza CAMBIAR solo para ejecutar, y vuelve a dejarlo en CAMBIAR antes del commit. Nunca versionar la key real.
+
+@baseUrl = http://localhost:5090
+@apiKey = CAMBIAR
+
+### 200 "Healthy": no requiere key
+GET {{baseUrl}}/health
+
+### 200: orden válida con subtotales y total
+POST {{baseUrl}}/internal/orders/process
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 2 }, { "productId": 6, "quantity": 3 } ] }
+
+### 401: sin key
+POST {{baseUrl}}/internal/orders/process
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1 } ] }
+
+### 401: key errónea
+POST {{baseUrl}}/internal/orders/process
+X-Api-Key: una-key-que-no-es
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 1 } ] }
+
+### 422: orden vacía (EmptyOrder)
+POST {{baseUrl}}/internal/orders/process
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{ "items": [] }
+
+### 422: cantidad 0 (InvalidQuantity) y producto repetido (DuplicateProduct); no consulta la BD
+POST {{baseUrl}}/internal/orders/process
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 1, "quantity": 0 }, { "productId": 2, "quantity": 1 }, { "productId": 2, "quantity": 1 } ] }
+
+### 422: stock insuficiente, producto inactivo e inexistente en la misma orden
+POST {{baseUrl}}/internal/orders/process
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 5, "quantity": 50 }, { "productId": 9, "quantity": 1 }, { "productId": 999999, "quantity": 1 } ] }

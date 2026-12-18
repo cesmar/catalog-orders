@@ -1,0 +1,110 @@
+# Órdenes. Requiere la API y el servicio interno en marcha. Enviar primero "login" y "loginOperator".
+# Los ids de producto corresponden al seed en una base recién creada:
+# 5 = Laptop Gamer ASUS TUF (stock 2), 6 = Mouse (stock 150), 7 = Teclado (stock 40), 9 = Impresora (inactiva).
+# Las peticiones de éxito descuentan stock; la anulación lo devuelve.
+# El 503 (servicio interno caído) no se prueba desde aquí: detener el servicio y repetir el registro.
+@baseUrl = http://localhost:5080
+
+### Login Admin (200)
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "admin", "password": "Admin123!" }
+
+### Login Operador (200)
+# @name loginOperator
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "operador", "password": "Operador123!" }
+
+### 201: registra una orden como Operador (total = suma de subtotales del servicio interno)
+# @name createOrder
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{loginOperator.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 6, "quantity": 1 }, { "productId": 7, "quantity": 2 } ] }
+
+### 200: detalle de la orden recién creada, con los precios guardados
+GET {{baseUrl}}/api/orders/{{createOrder.response.body.$.id}}
+Authorization: Bearer {{loginOperator.response.body.$.accessToken}}
+
+### 403: el Operador no puede anular
+POST {{baseUrl}}/api/orders/{{createOrder.response.body.$.id}}/cancel
+Authorization: Bearer {{loginOperator.response.body.$.accessToken}}
+
+### 200: el Admin anula la orden; estado Anulada y el stock vuelve
+POST {{baseUrl}}/api/orders/{{createOrder.response.body.$.id}}/cancel
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 409: anular otra vez ("Solo se pueden anular órdenes registradas")
+POST {{baseUrl}}/api/orders/{{createOrder.response.body.$.id}}/cancel
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 404: anular una orden que no existe
+POST {{baseUrl}}/api/orders/999999/cancel
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 404: detalle de una orden que no existe
+GET {{baseUrl}}/api/orders/999999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 400: items vacío, sin llamar al servicio interno
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{loginOperator.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "items": [] }
+
+### 400: productId y cantidad no válidos, con error por campo
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{loginOperator.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 0, "quantity": 0 } ] }
+
+### 400: producto repetido
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{loginOperator.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 6, "quantity": 1 }, { "productId": 6, "quantity": 2 } ] }
+
+### 409: stock insuficiente (el producto 5 tiene stock 2); el stock no cambia
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{loginOperator.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 5, "quantity": 5 } ] }
+
+### 409: producto inactivo (9) e inexistente (999999) en la misma orden, con un error por producto
+POST {{baseUrl}}/api/orders
+Authorization: Bearer {{loginOperator.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "items": [ { "productId": 9, "quantity": 1 }, { "productId": 999999, "quantity": 1 } ] }
+
+### 200: historial, más recientes primero
+GET {{baseUrl}}/api/orders
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 200: filtro por rango de fechas (días de Lima) y estado
+GET {{baseUrl}}/api/orders?dateFrom=2026-01-01&dateTo=2026-12-31&status=2&page=1&pageSize=5
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 400: dateFrom posterior a dateTo
+GET {{baseUrl}}/api/orders?dateFrom=2026-12-19&dateTo=2026-12-18
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 400: estado no válido (solo 1 o 2)
+GET {{baseUrl}}/api/orders?status=3
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 400: pageSize fuera de rango (1 a 50)
+GET {{baseUrl}}/api/orders?pageSize=51
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 401: sin token
+GET {{baseUrl}}/api/orders
