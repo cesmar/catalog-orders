@@ -64,8 +64,8 @@ services:
         condition: service_completed_successfully
     environment:
       ASPNETCORE_ENVIRONMENT: Docker
-      ConnectionStrings__CatalogDb: "Server=sqlserver;Database=db_dev_catalogOrders;User Id=order_reader;Password=${READER_DB_PASSWORD:?Defina READER_DB_PASSWORD en .env};TrustServerCertificate=True"
-      OrderService__ApiKey: ${ORDER_SERVICE_API_KEY:?Defina ORDER_SERVICE_API_KEY en .env}
+      ConnectionStrings__CatalogReader: "Server=sqlserver;Database=db_dev_catalogOrders;User Id=order_reader;Password=${READER_DB_PASSWORD:?Defina READER_DB_PASSWORD en .env};TrustServerCertificate=True"
+      InternalApi__ApiKey: ${ORDER_SERVICE_API_KEY:?Defina ORDER_SERVICE_API_KEY en .env}
     expose:
       - "8080"
     healthcheck:

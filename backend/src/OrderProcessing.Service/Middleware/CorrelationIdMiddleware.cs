@@ -16,7 +16,7 @@ public sealed class CorrelationIdMiddleware(RequestDelegate next, ILogger<Correl
 
         context.Response.OnStarting(() =>
         {
-            context.Response.Headers[CustomHeaders.CorrelationId] = correlationId;
+            context.Response.Headers[InternalApi.CorrelationIdHeader] = correlationId;
             return Task.CompletedTask;
         });
 
@@ -28,7 +28,7 @@ public sealed class CorrelationIdMiddleware(RequestDelegate next, ILogger<Correl
 
     private static string ReadOrCreate(HttpContext context)
     {
-        var value = context.Request.Headers[CustomHeaders.CorrelationId].FirstOrDefault();
+        var value = context.Request.Headers[InternalApi.CorrelationIdHeader].FirstOrDefault();
 
         return !string.IsNullOrWhiteSpace(value) && value.Length <= MaxLength && value.All(IsSafe)
             ? value

@@ -16,7 +16,7 @@ public sealed class CorrelationIdMiddleware(RequestDelegate next, ILogger<Correl
         // OnStarting: the exception handler clears response headers, so set it right before the response starts.
         context.Response.OnStarting(() =>
         {
-            context.Response.Headers[CustomHeaders.CorrelationId] = correlationId;
+            context.Response.Headers[InternalApi.CorrelationIdHeader] = correlationId;
             return Task.CompletedTask;
         });
 
@@ -28,7 +28,7 @@ public sealed class CorrelationIdMiddleware(RequestDelegate next, ILogger<Correl
 
     private static string ReadOrCreate(HttpContext context)
     {
-        var value = context.Request.Headers[CustomHeaders.CorrelationId].FirstOrDefault();
+        var value = context.Request.Headers[InternalApi.CorrelationIdHeader].FirstOrDefault();
 
         // Only accept a safe value: it is written to logs and to the response header.
         return !string.IsNullOrWhiteSpace(value) && value.Length <= MaxLength && value.All(IsSafe)
