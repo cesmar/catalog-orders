@@ -75,5 +75,21 @@ services:
       retries: 6
       start_period: 15s
 
+  # Único servicio que usa el navegador: sirve el Angular y reenvía /api a la API (D19).
+  frontend:
+    build:
+      context: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "4200:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
 volumes:
   sqlserver-data:
