@@ -49,6 +49,9 @@ internal static partial class DbExceptionTranslator
             return Error.Validation(fields);
         }
 
+        if (match.Success && DbErrorMessages.UniqueConflicts.TryGetValue(match.Value, out var conflict))
+            return Error.Conflict(conflict.Code, conflict.Message);
+
         return Error.Conflict(DbErrorMessages.DuplicateCode, DbErrorMessages.DuplicateMessage);
     }
 }
