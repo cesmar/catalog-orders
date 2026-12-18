@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Text.Json;
 using System.Net.Http.Json;
 using CatalogOrders.Application.Auth;
 using CatalogOrders.Application.Categories;
@@ -66,4 +67,21 @@ public static class TestApi
 
         return (int)(await command.ExecuteScalarAsync())!;
     }
+
+    /// <summary>How many order lines exist for that product: 0 means that no order was saved with it.</summary>
+    public static async Task<int> CountOrderLinesAsync(this ApiFixture api, int productId)
+    {
+        await using var connection = new SqlConnection(api.ConnectionString);
+        await connection.OpenAsync();
+
+        await using var command = new SqlCommand(
+            "SELECT COUNT(*) FROM [Sale].[OrderDetail] WHERE [ProductId] = @id", connection);
+        command.Parameters.AddWithValue("@id", productId);
+
+        return (int)(await command.ExecuteScalarAsync())!;
+    }
+
+    /// <summary>The body of an error response (ProblemDetails) as JSON, to read its "code" and "errors".</summary>
+    public static async Task<JsonElement> ReadProblemAsync(this HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<JsonElement>())!;
 }
