@@ -30,6 +30,7 @@ public static class ResultExtensions
             ErrorType.Conflict => StatusCodes.Status409Conflict,
             ErrorType.Forbidden => StatusCodes.Status403Forbidden,
             ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
+            ErrorType.Unavailable => StatusCodes.Status503ServiceUnavailable,
             _ => StatusCodes.Status500InternalServerError
         };
 
@@ -48,6 +49,10 @@ public static class ResultExtensions
             };
 
         problem.Extensions["code"] = error.Code;
+
+        // Detail per field or product (for example items[productId=5]) in errors that are not validation.
+        if (error.Type != ErrorType.Validation && error.Fields is { Count: > 0 })
+            problem.Extensions["errors"] = error.Fields;
 
         return new ObjectResult(problem) { StatusCode = status };
     }

@@ -8,6 +8,7 @@ using CatalogOrders.Application;
 using CatalogOrders.Application.Abstractions.Authentication;
 using CatalogOrders.Application.Abstractions.Results;
 using CatalogOrders.Infrastructure;
+using CatalogOrders.Infrastructure.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi.Models;
 
@@ -88,6 +89,7 @@ builder.Services.AddJwtAuthentication(builder.Configuration);
 builder.Services.AddAuthorizationPolicies();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<ICorrelationIdAccessor, HttpCorrelationIdAccessor>();
 
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 

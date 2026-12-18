@@ -1,3 +1,4 @@
+using CatalogOrders.Api.Authentication;
 using CatalogOrders.Contracts.Http;
 
 namespace CatalogOrders.Api.Middleware;
@@ -12,6 +13,7 @@ public sealed class CorrelationIdMiddleware(RequestDelegate next, ILogger<Correl
     public async Task InvokeAsync(HttpContext context)
     {
         var correlationId = ReadOrCreate(context);
+        context.Items[HttpCorrelationIdAccessor.ItemKey] = correlationId;
 
         // OnStarting: the exception handler clears response headers, so set it right before the response starts.
         context.Response.OnStarting(() =>
