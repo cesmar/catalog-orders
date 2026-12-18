@@ -1,13 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { CurrencyPipe } from '@angular/common';
-import {
-  Component,
-  DestroyRef,
-  ElementRef,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -32,7 +25,6 @@ import {
   filter,
   map,
   of,
-  startWith,
   switchMap,
 } from 'rxjs';
 import { OrdersApiService } from '../../core/api/orders-api.service';
@@ -44,6 +36,7 @@ import { EmptyStateComponent } from '../../shared/empty-state/empty-state.compon
 import { ToastService } from '../../shared/toast.service';
 
 const SEARCH_DEBOUNCE_MS = 300;
+const MIN_SEARCH_LENGTH = 3;
 const MAX_OPTIONS = 10;
 const HIGHLIGHT_MS = 1500;
 
@@ -92,13 +85,14 @@ function productIdOf(key: string): number | null {
           <mat-label>Buscar producto</mat-label>
           <input
             matInput
+            #firstField
             [formControl]="search"
             [matAutocomplete]="auto"
             autocomplete="off"
             placeholder="Nombre del producto"
           />
           <mat-icon matSuffix>search</mat-icon>
-          <mat-hint>Solo productos activos con stock.</mat-hint>
+          <mat-hint>Escribe al menos {{ minSearchLength }} letras. Solo productos activos con stock.</mat-hint>
         </mat-form-field>
         <mat-autocomplete
           #auto="matAutocomplete"
@@ -110,7 +104,8 @@ function productIdOf(key: string): number | null {
               {{ product.name }} · {{ product.price | currency: 'PEN' }} · stock
               {{ product.stock }}
             </mat-option>
-          } @empty {
+          }
+          @if (noResults()) {
             <mat-option disabled>No se encontraron productos con stock</mat-option>
           }
         </mat-autocomplete>
@@ -298,30 +293,41 @@ export class OrderFormComponent {
 
   protected readonly search = new FormControl<string | ProductListItemDto>('', { nonNullable: true });
 
-  /** Active products with stock that match the text. Each new text cancels the previous search. */
-  protected readonly options = toSignal(
+  /** What the user typed (trimmed). Choosing an option sets an object, which counts as no text. */
+  protected readonly term = toSignal(
     this.search.valueChanges.pipe(
-      startWith(''),
+      map((value) => (typeof value === 'string' ? value.trim() : '')),
+    ),
+    { initialValue: '' },
+  );
+  /** The options stay empty under MIN_SEARCH_LENGTH letters, so the panel has nothing to show. */
+  protected readonly canSearch = computed(() => this.term().length >= MIN_SEARCH_LENGTH);
+  protected readonly minSearchLength = MIN_SEARCH_LENGTH;
+
+  /** Active products with stock that match the text. Each new text cancels the previous search. */
+  private readonly results = toSignal(
+    this.search.valueChanges.pipe(
       filter((value): value is string => typeof value === 'string'),
       map((value) => value.trim()),
       debounceTime(SEARCH_DEBOUNCE_MS),
       distinctUntilChanged(),
-      switchMap((name) =>
-        this.productsApi
-          .list({
-            name: name || undefined,
-            isActive: true,
-            inStock: true,
-            page: 1,
-            pageSize: MAX_OPTIONS,
-          })
-          .pipe(
-            map((result) => result.items),
-            catchError(() => of([] as ProductListItemDto[])),
-          ),
+      switchMap((term) =>
+        term.length < MIN_SEARCH_LENGTH
+          ? of({ term, items: [] as ProductListItemDto[] })
+          : this.productsApi
+              .list({ name: term, isActive: true, inStock: true, page: 1, pageSize: MAX_OPTIONS })
+              .pipe(
+                map((result) => ({ term, items: result.items })),
+                catchError(() => of({ term, items: [] as ProductListItemDto[] })),
+              ),
       ),
     ),
-    { initialValue: [] as ProductListItemDto[] },
+    { initialValue: { term: '', items: [] as ProductListItemDto[] } },
+  );
+  protected readonly options = computed(() => (this.canSearch() ? this.results().items : []));
+  /** True only when the search of the current text already answered with nothing. */
+  protected readonly noResults = computed(
+    () => this.canSearch() && this.results().term === this.term() && this.results().items.length === 0,
   );
 
   protected readonly lines = signal<OrderLine[]>([]);
@@ -339,9 +345,12 @@ export class OrderFormComponent {
     return this.round(this.lines().reduce((sum, line) => sum + this.subtotal(line), 0));
   });
 
+  private readonly firstField = viewChild<ElementRef<HTMLInputElement>>('firstField');
+
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    afterNextRender(() => this.firstField()?.nativeElement.focus());
     this.destroyRef.onDestroy(() => clearTimeout(this.highlightTimer));
   }
 

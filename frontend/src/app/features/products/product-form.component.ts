@@ -1,4 +1,4 @@
-import { Component, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import {
   AbstractControl,
   FormControl,
@@ -245,7 +245,6 @@ export class ProductFormComponent {
   constructor() {
     this.form.disable();
     this.loadData();
-    afterNextRender(() => this.firstField()?.nativeElement.focus());
   }
 
   protected save(): void {
@@ -336,6 +335,8 @@ export class ProductFormComponent {
           }
           this.form.enable();
           this.loading.set(false);
+          // The field is disabled while the data loads, so it takes the focus only now.
+          this.firstField()?.nativeElement.focus();
         },
         error: (error: unknown) => {
           this.loading.set(false);

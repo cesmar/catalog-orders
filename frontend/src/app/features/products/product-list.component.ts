@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -11,6 +11,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import {
   BehaviorSubject,
@@ -87,24 +88,19 @@ function toQueryParams(query: ListQuery) {
     MatProgressBarModule,
     MatSelectModule,
     MatTableModule,
+    MatTooltipModule,
     EmptyStateComponent,
     StatusChipComponent,
   ],
   template: `
     <header class="page-header">
       <h1>Productos</h1>
-      @if (isAdmin()) {
-        <a mat-flat-button routerLink="/products/new">
-          <mat-icon>add</mat-icon>
-          Nuevo producto
-        </a>
-      }
     </header>
 
     <form class="filters" aria-label="Filtros" [formGroup]="filters" (ngSubmit)="search()">
       <mat-form-field appearance="outline">
         <mat-label>Nombre</mat-label>
-        <input matInput formControlName="name" autocomplete="off" />
+        <input matInput #firstField formControlName="name" autocomplete="off" />
       </mat-form-field>
 
       <mat-form-field appearance="outline">
@@ -132,6 +128,12 @@ function toQueryParams(query: ListQuery) {
         <mat-icon>search</mat-icon>
         Buscar
       </button>
+      @if (isAdmin()) {
+        <a mat-stroked-button class="new-button" routerLink="/products/new">
+          <mat-icon>add</mat-icon>
+          Nuevo producto
+        </a>
+      }
     </form>
 
     @if (loading()) {
@@ -178,11 +180,35 @@ function toQueryParams(query: ListQuery) {
           <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef>Acciones</th>
             <td mat-cell *matCellDef="let product">
-              <a mat-button [routerLink]="['/products', product.id]">Ver detalle</a>
+              <a
+                mat-icon-button
+                class="action-view"
+                matTooltip="Ver detalle"
+                [attr.aria-label]="'Ver detalle de ' + product.name"
+                [routerLink]="['/products', product.id]"
+              >
+                <mat-icon>visibility</mat-icon>
+              </a>
               @if (isAdmin()) {
-                <a mat-button [routerLink]="['/products', product.id, 'edit']">Editar</a>
-                <button mat-button type="button" (click)="toggle(product)">
-                  {{ product.isActive ? 'Desactivar' : 'Activar' }}
+                <a
+                  mat-icon-button
+                  class="action-edit"
+                  matTooltip="Editar"
+                  [attr.aria-label]="'Editar ' + product.name"
+                  [routerLink]="['/products', product.id, 'edit']"
+                >
+                  <mat-icon>edit</mat-icon>
+                </a>
+                <button
+                  mat-icon-button
+                  type="button"
+                  [class.action-deactivate]="product.isActive"
+                  [class.action-activate]="!product.isActive"
+                  [matTooltip]="product.isActive ? 'Desactivar' : 'Activar'"
+                  [attr.aria-label]="(product.isActive ? 'Desactivar ' : 'Activar ') + product.name"
+                  (click)="toggle(product)"
+                >
+                  <mat-icon>{{ product.isActive ? 'block' : 'check_circle' }}</mat-icon>
                 </button>
               }
             </td>
@@ -245,10 +271,13 @@ export class ProductListComponent {
   // Everyone sees the actions column: "Ver detalle" is for all, the rest only for the Admin.
   protected readonly columns = ['name', 'category', 'price', 'stock', 'status', 'actions'];
 
+  private readonly firstField = viewChild<ElementRef<HTMLInputElement>>('firstField');
+
   private readonly refresh$ = new BehaviorSubject<void>(undefined);
   private current: ListQuery = parseQuery(this.route.snapshot.queryParamMap);
 
   constructor() {
+    afterNextRender(() => this.firstField()?.nativeElement.focus());
     // The URL is the source of truth: reload, back and forward all end up here.
     const query$ = this.route.queryParamMap.pipe(
       map(parseQuery),

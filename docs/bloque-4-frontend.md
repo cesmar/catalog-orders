@@ -76,7 +76,7 @@ Pantalla 3:
 
 ## Sección C — Productos (≈ 50 min)
 
-- **Lista (pantalla 4):** filtros por nombre, categoría (todas, también las inactivas) y estado, que se aplican con el botón **Buscar**; tabla con nombre, categoría, precio (`currency: 'PEN'`), stock y estado, y una columna Acciones con **Ver detalle** para todos (y Editar y Activar o Desactivar solo para Admin); paginador del servidor. Spinner o skeleton mientras carga y estado vacío "No hay productos con esos filtros". Los filtros y la página van en query params para que recargar o volver atrás los mantenga.
+- **Lista (pantalla 4):** filtros por nombre, categoría (todas, también las inactivas) y estado, que se aplican con el botón **Buscar**; tabla con nombre, categoría, precio (`currency: 'PEN'`), stock y estado, y una columna Acciones con íconos y tooltip (ver detalle para todos; editar y activar o desactivar solo para Admin); el botón **Nuevo producto** va a la derecha de Buscar; paginador del servidor. Spinner o skeleton mientras carga y estado vacío "No hay productos con esos filtros". Los filtros y la página van en query params para que recargar o volver atrás los mantenga.
 - **Detalle (pantalla 5):** solo lectura, con todos los campos y la auditoría (creado y modificado, fecha en hora de Lima y usuario). Botón Editar solo para Admin.
 - **Formulario (pantalla 6), crear y editar:** precio > 0, stock ≥ 0 y categoría obligatoria. El selector de categoría carga solo las activas (`isActive=true&pageSize=50`), también al editar: si la categoría del producto está inactiva, el campo queda vacío y hay que elegir una activa. Nombre y descripción limitan los caracteres al máximo de la BD (150 y 500) con contador. Guardar pide confirmación (botones Sí y No). Los errores del ProblemDetails se muestran bajo cada campo; un 409 (categoría inactiva) en un toast. Botón Guardar deshabilitado mientras envía.
 - Activar y desactivar desde la lista o el detalle, con confirmación (botones Sí y No).
@@ -86,14 +86,14 @@ Pantalla 3:
 ## Sección D — Órdenes (≈ 50 min)
 
 - **Registrar orden (pantalla 7):**
-  - Buscador con autocompletado de productos activos con stock (`isActive=true&inStock=true&name=...`).
+  - Buscador con autocompletado de productos activos con stock (`isActive=true&inStock=true&name=...`). Busca desde 3 letras (con espera de 300 ms) y al entrar a la pantalla no muestra ninguna lista.
   - Líneas con producto, precio, cantidad (input numérico entero ≥ 1 y ≤ stock mostrado) y botón para quitar, que pide confirmación. No se puede agregar el mismo producto dos veces: si ya está, se enfoca su línea y se actualizan su stock y precio con los datos de la búsqueda.
   - Total en pantalla con el texto "Total referencial; el importe final lo calcula el sistema".
   - Botón "Registrar" deshabilitado sin líneas o mientras envía; pide confirmación (botones Sí y No).
   - 201 → toast de éxito y navega al detalle de la orden.
   - 409 → muestra los errores de cada producto junto a su línea (vienen con `productId`, e incluyen el stock actual) y un aviso para volver a buscar el producto. El stock mostrado no se refresca solo; el aviso desaparece cuando el usuario atiende las líneas con error.
   - 503 → mensaje "Servicio no disponible, intenta en unos minutos" sin perder las líneas.
-- **Historial (pantalla 8):** filtros `dateFrom` y `dateTo` con `MatDateRangeInput` (sin hora, se envían como `yyyy-MM-dd`) y estado, que se aplican con el botón **Buscar**; tabla con número, fecha (hora de Lima), estado, total, ítems, usuario y una columna Acciones con **Ver detalle**; paginador. Filtros en query params.
+- **Historial (pantalla 8):** filtros `dateFrom` y `dateTo` con `MatDateRangeInput` (sin hora, se envían como `yyyy-MM-dd`) y estado, que se aplican con el botón **Buscar**; tabla con número, fecha (hora de Lima), estado, total, ítems, usuario y una columna Acciones con el ícono de ver detalle; paginador. El botón **Nueva orden** va a la derecha de Buscar. Filtros en query params.
 - **Detalle de orden (pantalla 9):** cabecera e ítems con el precio unitario guardado. Botón "Anular" solo para Admin y con la orden Registrada; pide confirmación (botones Sí y No) y pinta la orden que devuelve la API.
 
 **Verificación**
@@ -114,7 +114,9 @@ Pantalla 3:
 
 ## Sección F — Pulido (≈ 10 min, recortable)
 
-- Título de página por ruta, `aria-label` en botones de icono, foco en el primer campo de cada formulario.
+- Título de página por ruta, con el sufijo "· Catálogo y órdenes" (`TitleStrategy`); `aria-label` en botones de ícono; foco en el primer campo de cada pantalla con campos; calendario en español (solo en el historial, para no engordar el paquete inicial).
+- Columna Acciones con íconos de color y tooltip: ver detalle (azul), editar (ámbar), desactivar (rojo) y activar (verde).
+- Presupuesto del paquete inicial: aviso a 900 kB y error a 1,5 MB.
 - `ng build` sin warnings nuevos.
 
 ## Fuera de este bloque

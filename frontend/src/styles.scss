@@ -76,7 +76,22 @@ body {
   overflow-x: auto;
 }
 
-.filters .search-button {
+.filters .search-button,
+.filters .new-button {
   align-self: flex-start;
   height: 56px; // same height as the outline fields
+}
+
+// Color of the icons of the Acciones column: the meaning is seen before the tooltip is read.
+.action-view {
+  --mat-icon-button-icon-color: var(--mat-sys-primary);
+}
+.action-edit {
+  --mat-icon-button-icon-color: #8a5a00;
+}
+.action-deactivate {
+  --mat-icon-button-icon-color: var(--mat-sys-error);
+}
+.action-activate {
+  --mat-icon-button-icon-color: #1b5e2f;
 }

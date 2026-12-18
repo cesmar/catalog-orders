@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -10,6 +10,7 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import {
   BehaviorSubject,
   Observable,
@@ -43,24 +44,19 @@ type StatusFilter = 'all' | 'active' | 'inactive';
     MatProgressBarModule,
     MatSelectModule,
     MatTableModule,
+    MatTooltipModule,
     EmptyStateComponent,
     StatusChipComponent,
   ],
   template: `
     <header class="page-header">
       <h1>Categorías</h1>
-      @if (isAdmin()) {
-        <button mat-flat-button type="button" (click)="openForm()">
-          <mat-icon>add</mat-icon>
-          Nueva categoría
-        </button>
-      }
     </header>
 
     <form class="filters" aria-label="Filtros" [formGroup]="filters" (ngSubmit)="search()">
       <mat-form-field appearance="outline">
         <mat-label>Nombre</mat-label>
-        <input matInput formControlName="name" autocomplete="off" />
+        <input matInput #firstField formControlName="name" autocomplete="off" />
       </mat-form-field>
 
       <mat-form-field appearance="outline">
@@ -76,6 +72,12 @@ type StatusFilter = 'all' | 'active' | 'inactive';
         <mat-icon>search</mat-icon>
         Buscar
       </button>
+      @if (isAdmin()) {
+        <button mat-stroked-button type="button" class="new-button" (click)="openForm()">
+          <mat-icon>add</mat-icon>
+          Nueva categoría
+        </button>
+      }
     </form>
 
     @if (loading()) {
@@ -110,9 +112,26 @@ type StatusFilter = 'all' | 'active' | 'inactive';
           <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef>Acciones</th>
             <td mat-cell *matCellDef="let category">
-              <button mat-button type="button" (click)="openForm(category)">Editar</button>
-              <button mat-button type="button" (click)="toggle(category)">
-                {{ category.isActive ? 'Desactivar' : 'Activar' }}
+              <button
+                mat-icon-button
+                type="button"
+                class="action-edit"
+                matTooltip="Editar"
+                [attr.aria-label]="'Editar ' + category.name"
+                (click)="openForm(category)"
+              >
+                <mat-icon>edit</mat-icon>
+              </button>
+              <button
+                mat-icon-button
+                type="button"
+                [class.action-deactivate]="category.isActive"
+                [class.action-activate]="!category.isActive"
+                [matTooltip]="category.isActive ? 'Desactivar' : 'Activar'"
+                [attr.aria-label]="(category.isActive ? 'Desactivar ' : 'Activar ') + category.name"
+                (click)="toggle(category)"
+              >
+                <mat-icon>{{ category.isActive ? 'block' : 'check_circle' }}</mat-icon>
               </button>
             </td>
           </ng-container>
@@ -158,6 +177,8 @@ export class CategoriesComponent {
       : ['name', 'status', 'activeProductCount'],
   );
 
+  private readonly firstField = viewChild<ElementRef<HTMLInputElement>>('firstField');
+
   private readonly refresh$ = new BehaviorSubject<void>(undefined);
 
   // Filters of the last search. The fields of the form can change without searching; paging and
@@ -165,6 +186,7 @@ export class CategoriesComponent {
   private applied: { name: string; status: StatusFilter } = { name: '', status: 'all' };
 
   constructor() {
+    afterNextRender(() => this.firstField()?.nativeElement.focus());
     // Every refresh cancels the previous request, so an old answer never overwrites a newer one.
     this.refresh$
       .pipe(

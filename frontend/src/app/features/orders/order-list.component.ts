@@ -1,9 +1,9 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatDatepickerIntl, MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -11,11 +11,13 @@ import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { BehaviorSubject, catchError, combineLatest, map, of, switchMap, tap } from 'rxjs';
 import { OrdersApiService } from '../../core/api/orders-api.service';
 import { OrderListItemDto, OrderStatus } from '../../core/models/api.models';
 import { EmptyStateComponent } from '../../shared/empty-state/empty-state.component';
+import { SpanishDatepickerIntl } from '../../shared/spanish-datepicker-intl';
 import { StatusChipComponent } from '../../shared/status-chip/status-chip.component';
 
 /** Lima has no daylight saving time, so a fixed offset is enough (D25). */
@@ -92,6 +94,8 @@ function toStatus(filter: StatusFilter): OrderStatus | undefined {
 
 @Component({
   selector: 'app-order-list',
+  // Only this screen has a calendar, so its texts are provided here and stay out of the initial bundle.
+  providers: [{ provide: MatDatepickerIntl, useClass: SpanishDatepickerIntl }],
   imports: [
     CurrencyPipe,
     DatePipe,
@@ -106,23 +110,20 @@ function toStatus(filter: StatusFilter): OrderStatus | undefined {
     MatProgressBarModule,
     MatSelectModule,
     MatTableModule,
+    MatTooltipModule,
     EmptyStateComponent,
     StatusChipComponent,
   ],
   template: `
     <header class="page-header">
       <h1>Historial de órdenes</h1>
-      <a mat-flat-button routerLink="/orders/new">
-        <mat-icon>add_shopping_cart</mat-icon>
-        Nueva orden
-      </a>
     </header>
 
     <form class="filters" aria-label="Filtros" [formGroup]="filters" (ngSubmit)="search()">
       <mat-form-field appearance="outline">
         <mat-label>Rango de fechas</mat-label>
         <mat-date-range-input [rangePicker]="picker">
-          <input matStartDate formControlName="dateFrom" placeholder="Desde" />
+          <input matStartDate #firstField formControlName="dateFrom" placeholder="Desde" />
           <input matEndDate formControlName="dateTo" placeholder="Hasta" />
         </mat-date-range-input>
         <mat-datepicker-toggle matIconSuffix [for]="picker" />
@@ -147,6 +148,10 @@ function toStatus(filter: StatusFilter): OrderStatus | undefined {
         <mat-icon>search</mat-icon>
         Buscar
       </button>
+      <a mat-stroked-button class="new-button" routerLink="/orders/new">
+        <mat-icon>add_shopping_cart</mat-icon>
+        Nueva orden
+      </a>
     </form>
 
     @if (loading()) {
@@ -200,7 +205,15 @@ function toStatus(filter: StatusFilter): OrderStatus | undefined {
           <ng-container matColumnDef="actions">
             <th mat-header-cell *matHeaderCellDef>Acciones</th>
             <td mat-cell *matCellDef="let order">
-              <a mat-button [routerLink]="['/orders', order.id]">Ver detalle</a>
+              <a
+                mat-icon-button
+                class="action-view"
+                matTooltip="Ver detalle"
+                [attr.aria-label]="'Ver detalle de la orden ' + order.id"
+                [routerLink]="['/orders', order.id]"
+              >
+                <mat-icon>visibility</mat-icon>
+              </a>
             </td>
           </ng-container>
 
@@ -247,10 +260,13 @@ export class OrderListComponent {
   protected readonly page = signal(1);
   protected readonly pageSize = signal(DEFAULT_PAGE_SIZE);
 
+  private readonly firstField = viewChild<ElementRef<HTMLInputElement>>('firstField');
+
   private readonly refresh$ = new BehaviorSubject<void>(undefined);
   private current: ListQuery = parseQuery(this.route.snapshot.queryParamMap);
 
   constructor() {
+    afterNextRender(() => this.firstField()?.nativeElement.focus());
     // The URL is the source of truth: reload, back and forward all end up here.
     const query$ = this.route.queryParamMap.pipe(
       map(parseQuery),
