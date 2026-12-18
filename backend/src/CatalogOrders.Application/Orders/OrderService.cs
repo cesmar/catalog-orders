@@ -12,6 +12,7 @@ public interface IOrderService
 {
     Task<Result<OrderDetailDto>> CreateAsync(CreateOrderRequest request, CancellationToken cancellationToken);
     Task<Result<OrderDetailDto>> GetAsync(int id, CancellationToken cancellationToken);
+    Task<Result<OrderDetailDto>> CancelAsync(int id, CancellationToken cancellationToken);
 }
 
 public sealed class OrderService(
@@ -67,6 +68,73 @@ public sealed class OrderService(
             .FirstOrDefaultAsync(cancellationToken);
 
         return order is null ? OrderErrors.NotFound() : Result<OrderDetailDto>.Success(order);
+    }
+
+    public async Task<Result<OrderDetailDto>> CancelAsync(int id, CancellationToken cancellationToken)
+    {
+        if (!await db.Orders.AnyAsync(o => o.Id == id, cancellationToken))
+            return OrderErrors.NotFound();
+
+        var cancelled = await CancelAndReturnStockAsync(id, cancellationToken);
+        if (!cancelled.IsSuccess)
+            return cancelled.Error!;
+
+        logger.LogInformation("Orden {OrderId} anulada", id);
+
+        return await GetAsync(id, cancellationToken);
+    }
+
+    /// <summary>Changes the status and gives the stock back in one transaction.</summary>
+    private async Task<Result<Unit>> CancelAndReturnStockAsync(int id, CancellationToken cancellationToken)
+    {
+        var now = (DateTimeOffset?)timeProvider.GetUtcNow();
+        var userName = currentUser.UserName ?? "system";
+
+        var strategy = db.Database.CreateExecutionStrategy();
+
+        return await strategy.ExecuteAsync(async () =>
+        {
+            // Leaving without commit rolls the transaction back.
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            // Conditional UPDATE, same pattern as the stock (D7): of two simultaneous cancellations,
+            // only one changes a row, so the stock is never returned twice.
+            var rows = await db.Orders
+                .Where(o => o.Id == id && o.Status == OrderStatus.Registered)
+                .ExecuteUpdateAsync(
+                    s => s
+                        .SetProperty(o => o.Status, OrderStatus.Cancelled)
+                        .SetProperty(o => o.UpdatedAt, now)
+                        .SetProperty(o => o.UpdatedBy, userName),
+                    cancellationToken);
+
+            if (rows == 0)
+                return OrderErrors.NotCancellable();
+
+            // Same order by product as when registering, to avoid deadlocks.
+            var lines = await db.OrderDetails
+                .AsNoTracking()
+                .Where(d => d.OrderId == id)
+                .OrderBy(d => d.ProductId)
+                .Select(d => new { d.ProductId, d.Quantity })
+                .ToListAsync(cancellationToken);
+
+            foreach (var line in lines)
+            {
+                // The stock goes back even if the product is now inactive.
+                await db.Products
+                    .Where(p => p.Id == line.ProductId)
+                    .ExecuteUpdateAsync(
+                        s => s
+                            .SetProperty(p => p.Stock, p => p.Stock + line.Quantity)
+                            .SetProperty(p => p.UpdatedAt, now)
+                            .SetProperty(p => p.UpdatedBy, userName),
+                        cancellationToken);
+            }
+
+            await transaction.CommitAsync(cancellationToken);
+            return Result<Unit>.Success(Unit.Value);
+        });
     }
 
     /// <summary>Discounts the stock and saves the order in one transaction. Returns the id of the order.</summary>

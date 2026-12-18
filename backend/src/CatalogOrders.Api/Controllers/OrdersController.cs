@@ -17,6 +17,11 @@ public sealed class OrdersController(IOrderService orderService) : ControllerBas
             await orderService.CreateAsync(request, cancellationToken),
             order => $"/api/orders/{order.Id}");
 
+    [HttpPost("{id:int}/cancel")]
+    [Authorize(Policy = Policies.OrderCancel)]
+    public async Task<IActionResult> Cancel(int id, CancellationToken cancellationToken) =>
+        this.ToActionResult(await orderService.CancelAsync(id, cancellationToken));
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Get(int id, CancellationToken cancellationToken) =>
         this.ToActionResult(await orderService.GetAsync(id, cancellationToken));

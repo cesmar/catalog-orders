@@ -17,6 +17,9 @@ public static class OrderErrors
             "order.stock-changed",
             $"El stock de '{productName}' cambió mientras se registraba la orden. Revisa la orden e intenta de nuevo.");
 
+    public static Error NotCancellable() =>
+        Error.Conflict("order.not-cancellable", "Solo se pueden anular órdenes registradas");
+
     public static Error ServiceUnavailable() =>
         Error.Unavailable(
             "order-service.unavailable",
