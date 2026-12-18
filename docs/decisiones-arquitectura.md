@@ -1,7 +1,10 @@
 # Decisiones de arquitectura y supuestos
 
 Reto técnico VIKTALEA — Catálogo y órdenes con arquitectura multi-servicio
-Versión 1.3 — 17/12/2026
+Versión 1.5 — 18/12/2026
+
+Cambios v1.5: D25 (fechas en el frontend con desfase fijo -0500), confirmado por Carlos el 18/12 10:33; cierra el supuesto F3 del bloque 4.
+Cambios v1.4: D24 (Angular 22 con Angular Material), confirmado por Carlos el 18/12 08:20; cierra los supuestos F1 y F2 del bloque 4.
 
 Cambios v1.3: esquemas `Cat` y `Sale` (antes `Catalog` y `Sales`) y base de datos `db_dev_catalogOrders`, alineados con los scripts de `db/init/`; índices de `OrderDetail` en la sección 4.
 
@@ -52,6 +55,8 @@ Frase resumen: la API principal es dueña del flujo y de los datos; el servicio 
 | D21 | Historial de órdenes: `GET /api/orders?dateFrom=&dateTo=&status=&page=&pageSize=`. `dateFrom` y `dateTo` son `DateOnly` (`yyyy-MM-dd`, sin hora), opcionales e inclusivos, interpretados en hora de Lima. La API los convierte a UTC con `TimeZoneInfo` (`America/Lima`): desde `dateFrom 00:00` hasta antes de `dateTo + 1 día 00:00`. `status` admite 1 o 2; `pageSize` de 1 a 50. 400 si `dateFrom > dateTo`. Orden por `OrderDate` descendente | Recibir `DateTime` con hora desde el frontend; filtrar en UTC | El usuario piensa en días de Lima; convertir en la API evita que las órdenes de 19:00 a 23:59 caigan en el día siguiente. Lima no tiene horario de verano, pero `TimeZoneInfo` deja la regla explícita. Usa `IX_Order_OrderDate` |
 | D22 | Pruebas rápidas y enfocadas. **Unitarias (~8, < 1 s, sin BD):** procesador de órdenes del servicio interno (sin ítems, cantidad 0, repetidos, stock insuficiente, redondeo) y validadores (producto, orden, paginación). **Integración (~5):** `WebApplicationFactory` de la API + **Testcontainers.MsSql**, un solo contenedor por ejecución compartido con `ICollectionFixture`; se ejecutan los mismos scripts de `db/init/` (valida el esquema real); cada prueba crea datos con nombres únicos, sin limpieza ni Respawn. El servicio interno se reemplaza por un `HttpMessageHandler` falso en el cliente tipado. Casos: login 200 y 401; Operador 403 al crear producto; orden 201 con descuento de stock; 409 por stock insuficiente; 503 con el servicio interno caído | EF Core InMemory; BD del compose; WireMock | InMemory no valida restricciones ni transacciones reales. El contenedor tarda 20–30 s una vez y deja las pruebas aisladas. Requiere Docker para la integración (se documenta en el README) |
 | D23 | Ejecución sin Docker: API en `http://localhost:5080` y servicio interno en `http://localhost:5090` (`launchSettings.json`); `OrderService:BaseUrl` en `appsettings.Development.json`; cadenas, API key y clave JWT en `user-secrets`. Los scripts se ejecutan con `sqlcmd -v` en orden. El README tiene dos rutas: "Con Docker (recomendado)" y "Sin Docker" | Solo Docker | El enunciado no exige Docker; el evaluador no debe adivinar pasos |
+| D24 | Frontend en **Angular 22** (standalone components, signals, control flow `@if`/`@for`, `inject()`) con **Angular Material** y un tema prediseñado (tabla, paginador, formularios, diálogos, snackbar, datepicker, spinner). Confirmado por Carlos el 18/12 (supuestos F1 y F2 del bloque 4) | Angular 23 (muy reciente para una entrega del mismo día); Angular 17 (se vería desactualizado); Tailwind o diseño propio | Es la versión de TheraHub: se reutilizan patrones sin adaptarlos. Material está maduro para esa versión y cubre todas las pantallas de la sección 8 sin diseño gráfico, que el enunciado no evalúa |
+| D25 | Fechas en el frontend con desfase fijo **`-0500`** en `DatePipe` (Lima no tiene horario de verano; `DatePipe` no acepta nombres IANA) y el datepicker envía la fecha como `yyyy-MM-dd` armada a mano, no con `toISOString()`. Locale `es-PE`. Confirmado por Carlos el 18/12 (supuesto F3) | Nombre IANA `America/Lima` con una librería de fechas; `toISOString()` | Cero dependencias extra; `toISOString()` convierte a UTC y correría el día. Coincide con D21 (filtro por DateOnly en hora de Lima) |
 
 ## 3. Matriz de permisos
 
@@ -110,6 +115,8 @@ Base de datos: `db_dev_catalogOrders`. `Order` es palabra reservada: en T-SQL si
 - Pipeline de CI (`.github/workflows/ci.yml`: `dotnet build`, `dotnet test`, `npm ci && ng build`). Opcional al final del bloque 6 si queda holgura; si no entra, queda como mejora.
 
 ## 8. Pantallas del frontend
+
+Stack del frontend: Angular 22 + Angular Material (D24).
 
 1. **Login:** usuario y contraseña obligatorios; botón deshabilitado y con spinner mientras envía; mensaje ante 401. Al iniciar sesión va a Productos.
 2. **Layout:** menú según rol (Admin ve crear, editar, desactivar y anular; Operador no), nombre del usuario y cerrar sesión. Un 401 en cualquier llamada lleva al login con el aviso "Sesión expirada".
