@@ -93,6 +93,7 @@ export interface ProductFilters {
   name?: string;
   categoryId?: number;
   isActive?: boolean;
+  inStock?: boolean;
   page: number;
   pageSize: number;
 }
@@ -104,4 +105,16 @@ export interface SaveProductRequest {
   price: number;
   stock: number;
   categoryId: number;
+}
+
+export interface OrderFilters {
+  dateFrom?: string; // yyyy-MM-dd, Lima day
+  dateTo?: string; // yyyy-MM-dd, Lima day
+  status?: OrderStatus;
+  page: number;
+  pageSize: number;
+}
+
+export interface CreateOrderRequest {
+  items: { productId: number; quantity: number }[];
 }

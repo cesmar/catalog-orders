@@ -25,6 +25,9 @@ export class ProductsApiService {
     if (filters.isActive !== undefined) {
       params = params.set('isActive', filters.isActive);
     }
+    if (filters.inStock !== undefined) {
+      params = params.set('inStock', filters.inStock);
+    }
     return this.http.get<PagedResult<ProductListItemDto>>(this.url, { params });
   }
 

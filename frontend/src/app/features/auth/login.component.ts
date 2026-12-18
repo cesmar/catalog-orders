@@ -6,7 +6,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { applyServerErrors, problemMessage } from '../../core/http/problem-details';
 
@@ -29,9 +29,6 @@ import { applyServerErrors, problemMessage } from '../../core/http/problem-detai
         </mat-card-header>
 
         <mat-card-content>
-          @if (expired) {
-            <p class="notice" role="status">Sesión expirada. Inicia sesión nuevamente.</p>
-          }
           @if (error()) {
             <p class="error" role="alert">{{ error() }}</p>
           }
@@ -100,15 +97,10 @@ import { applyServerErrors, problemMessage } from '../../core/http/problem-detai
     button[type='submit'] {
       height: 44px;
     }
-    .notice,
     .error {
       margin: 16px 0 0;
       padding: 8px 12px;
       border-radius: 8px;
-    }
-    .notice {
-      background: var(--mat-sys-secondary-container);
-      color: var(--mat-sys-on-secondary-container);
     }
     .error {
       background: var(--mat-sys-error-container);
@@ -126,7 +118,6 @@ export class LoginComponent {
   });
   protected readonly loading = signal(false);
   protected readonly error = signal('');
-  protected readonly expired = inject(ActivatedRoute).snapshot.queryParamMap.has('expired');
 
   private readonly userNameInput = viewChild<ElementRef<HTMLInputElement>>('userNameInput');
 

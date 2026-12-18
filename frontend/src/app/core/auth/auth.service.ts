@@ -1,8 +1,10 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
-import { Observable, tap } from 'rxjs';
+import { Observable, finalize, map, shareReplay, tap } from 'rxjs';
 import { LoginResponse, SessionUser } from '../models/api.models';
+import { SessionExpiredDialogComponent } from './session-expired-dialog.component';
 
 const TOKEN_KEY = 'auth.token';
 const USER_KEY = 'auth.user';
@@ -18,8 +20,11 @@ export type SessionState = 'valid' | 'expired' | 'anonymous';
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
 
   private readonly userSignal = signal<SessionUser | null>(null);
+  // The notice that is open now: several requests can fail at once, but the user sees one.
+  private notice$: Observable<void> | null = null;
   // The check at startup clears an expired token; remember it to show the notice.
   private expiredOnLoad = false;
 
@@ -47,10 +52,25 @@ export class AuthService {
     void this.router.navigate(['/login']);
   }
 
-  /** The API rejected the token: close the session and go to the login with the notice. */
+  /** The API rejected the token: tell the user, then close the session and go to the login. */
   expire(): void {
-    this.clear();
-    void this.router.navigate(['/login'], { queryParams: { expired: 1 } });
+    this.notifyExpired().subscribe(() => {
+      this.clear();
+      void this.router.navigate(['/login']);
+    });
+  }
+
+  /** Shows the informative modal. It emits when the user accepts it. Only one is open at a time. */
+  notifyExpired(): Observable<void> {
+    this.notice$ ??= this.dialog
+      .open(SessionExpiredDialogComponent, { disableClose: true, width: '420px' })
+      .afterClosed()
+      .pipe(
+        map(() => undefined),
+        finalize(() => (this.notice$ = null)),
+        shareReplay(1),
+      );
+    return this.notice$;
   }
 
   token(): string | null {

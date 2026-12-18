@@ -2,10 +2,6 @@ import { Routes } from '@angular/router';
 import { adminGuard, authGuard } from './core/auth/auth.guard';
 import { ShellComponent } from './layout/shell.component';
 
-// Screens of sections B to D are still placeholders; each section replaces its own.
-const placeholder = () =>
-  import('./shared/placeholder/placeholder.component').then((m) => m.PlaceholderComponent);
-
 export const routes: Routes = [
   {
     path: 'login',
@@ -53,8 +49,24 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/categories/categories.component').then((m) => m.CategoriesComponent),
       },
-      { path: 'orders/new', title: 'Nueva orden', loadComponent: placeholder },
-      { path: 'orders', title: 'Historial de órdenes', loadComponent: placeholder },
+      {
+        path: 'orders/new',
+        title: 'Nueva orden',
+        loadComponent: () =>
+          import('./features/orders/order-form.component').then((m) => m.OrderFormComponent),
+      },
+      {
+        path: 'orders',
+        title: 'Historial de órdenes',
+        loadComponent: () =>
+          import('./features/orders/order-list.component').then((m) => m.OrderListComponent),
+      },
+      {
+        path: 'orders/:id',
+        title: 'Detalle de la orden',
+        loadComponent: () =>
+          import('./features/orders/order-detail.component').then((m) => m.OrderDetailComponent),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

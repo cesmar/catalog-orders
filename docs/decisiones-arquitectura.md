@@ -1,8 +1,9 @@
 # Decisiones de arquitectura y supuestos
 
 Reto técnico VIKTALEA — Catálogo y órdenes con arquitectura multi-servicio
-Versión 1.5 — 18/12/2026
+Versión 1.6 — 18/12/2026
 
+Cambios v1.6: ajustes de interfaz del frontend acordados con Carlos durante el bloque 4 (sección 8): filtros de las listas con botón Buscar, acciones con Ver detalle, confirmación al guardar y al quitar líneas con botones Sí y No, y modal informativo al expirar la sesión. No cambia ninguna decisión técnica.
 Cambios v1.5: D25 (fechas en el frontend con desfase fijo -0500), confirmado por Carlos el 18/12 10:33; cierra el supuesto F3 del bloque 4.
 Cambios v1.4: D24 (Angular 22 con Angular Material), confirmado por Carlos el 18/12 08:20; cierra los supuestos F1 y F2 del bloque 4.
 
@@ -119,12 +120,12 @@ Base de datos: `db_dev_catalogOrders`. `Order` es palabra reservada: en T-SQL si
 Stack del frontend: Angular 22 + Angular Material (D24).
 
 1. **Login:** usuario y contraseña obligatorios; botón deshabilitado y con spinner mientras envía; mensaje ante 401. Al iniciar sesión va a Productos.
-2. **Layout:** menú según rol (Admin ve crear, editar, desactivar y anular; Operador no), nombre del usuario y cerrar sesión. Un 401 en cualquier llamada lleva al login con el aviso "Sesión expirada".
-3. **Categorías:** tabla con nombre y estado; formulario en modal para crear o editar. Activar o desactivar pide confirmación; un 409 muestra el mensaje del backend.
-4. **Productos, lista:** filtros por nombre, categoría y estado, con paginador. Estado vacío ("No hay productos con esos filtros") y skeleton o spinner mientras carga.
+2. **Layout:** menú según rol (Admin ve crear, editar, desactivar y anular; Operador no), nombre del usuario y cerrar sesión. Un 401 en cualquier llamada muestra un modal informativo "Sesión expirada" y, al aceptarlo, lleva al login.
+3. **Categorías:** tabla con nombre y estado; filtros con botón Buscar; formulario en modal para crear o editar. Guardar y activar o desactivar piden confirmación (Sí y No); un 409 muestra el mensaje del backend.
+4. **Productos, lista:** filtros por nombre, categoría y estado, con botón Buscar y paginador; el detalle se abre con Ver detalle en Acciones. Estado vacío ("No hay productos con esos filtros") y skeleton o spinner mientras carga.
 5. **Productos, detalle:** solo lectura con todos los campos y la auditoría (creado y modificado, por quién). El botón Editar solo aparece para Admin.
-6. **Productos, formulario:** precio > 0, stock ≥ 0 y categoría obligatoria. El selector solo lista categorías activas. Los errores por campo vienen del ProblemDetails y se muestran bajo cada campo.
-7. **Registrar orden:** buscador de productos activos con stock; líneas con cantidad y botón para quitar; no se agrega el mismo producto dos veces. El total en pantalla es referencial y lo indica. Botón deshabilitado mientras envía. Un 409 indica qué producto no tiene stock; un 503 muestra "Servicio no disponible, intenta en unos minutos".
-8. **Historial:** filtros por rango de fechas (datepicker sin hora) y estado, con paginador. Fechas mostradas en hora de Lima.
+6. **Productos, formulario:** precio > 0, stock ≥ 0 y categoría obligatoria. El selector solo lista categorías activas, también al editar. Guardar pide confirmación. Los errores por campo vienen del ProblemDetails y se muestran bajo cada campo.
+7. **Registrar orden:** buscador de productos activos con stock; líneas con cantidad y botón para quitar (con confirmación); no se agrega el mismo producto dos veces. Registrar pide confirmación. El total en pantalla es referencial y lo indica. Botón deshabilitado mientras envía. Un 409 indica qué producto no tiene stock; un 503 muestra "Servicio no disponible, intenta en unos minutos".
+8. **Historial:** filtros por rango de fechas (datepicker sin hora) y estado, con botón Buscar y paginador; Ver detalle en Acciones. Fechas mostradas en hora de Lima.
 9. **Detalle de orden:** cabecera e ítems con el precio unitario guardado. Anular solo para Admin y orden Registrada, con confirmación; luego refresca la orden.
 10. **Transversal:** interceptor de JWT y de errores, guard de autenticación y de rol, toast para éxito y errores generales.

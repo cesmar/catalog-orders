@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
+import { map } from 'rxjs';
 import { AuthService } from './auth.service';
 
 /** Every route except /login needs a valid session. It runs on each navigation. */
@@ -12,9 +13,9 @@ export const authGuard: CanActivateFn & CanActivateChildFn = () => {
     return true;
   }
 
-  return router.createUrlTree(['/login'], {
-    queryParams: state === 'expired' ? { expired: 1 } : {},
-  });
+  const login = router.createUrlTree(['/login']);
+  // An expired session is announced before leaving the page.
+  return state === 'expired' ? auth.notifyExpired().pipe(map(() => login)) : login;
 };
 
 /** Create and edit screens are for the Admin. The Operador goes back to the product list. */

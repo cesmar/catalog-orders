@@ -36,12 +36,12 @@ src/app/
 ## Cómo funciona
 
 - **Sesión:** el token y el usuario se guardan en `sessionStorage` (S7), así que se pierden al cerrar la
-  pestaña. En cada navegación se revisa que el token exista y no haya expirado (`exp` del JWT); si no, se
-  vuelve al login con el aviso "Sesión expirada".
+  pestaña. En cada navegación se revisa que el token exista y no haya expirado (`exp` del JWT); si no,
+  se muestra el aviso "Sesión expirada" en un modal y, al aceptarlo, se vuelve al login.
 - **Roles:** el Operador consulta y registra órdenes; solo el Admin crea, edita, activa o desactiva
   categorías y productos, y anula órdenes. La interfaz oculta lo que no corresponde, pero la API es la
   que decide.
-- **Errores:** el 401 cierra la sesión; el 403 y los errores de conexión muestran un aviso; el 400 y el 409
+- **Errores:** el 401 muestra el aviso de sesión expirada y cierra la sesión; el 403 y los errores de conexión muestran un aviso; el 400 y el 409
   los muestra cada pantalla en contexto, con los mensajes de la API.
 - **Fechas:** se muestran con el desfase fijo `-0500` (Lima, D25) y los filtros por día se envían como
   `yyyy-MM-dd`.
