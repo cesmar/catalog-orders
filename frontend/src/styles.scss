@@ -51,3 +51,32 @@ body {
     --mat-snack-bar-button-color: #fff;
   }
 }
+
+// Layout shared by the list screens.
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+
+  h1 {
+    margin: 0;
+    font: var(--mat-sys-headline-small);
+  }
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.filters .search-button {
+  align-self: flex-start;
+  height: 56px; // same height as the outline fields
+}

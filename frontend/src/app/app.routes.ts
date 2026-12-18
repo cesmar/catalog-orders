@@ -21,7 +21,12 @@ export const routes: Routes = [
       { path: '', pathMatch: 'full', redirectTo: 'products' },
       { path: 'products', title: 'Productos', loadComponent: placeholder },
       { path: 'products/new', title: 'Nuevo producto', canActivate: [adminGuard], loadComponent: placeholder },
-      { path: 'categories', title: 'Categorías', loadComponent: placeholder },
+      {
+        path: 'categories',
+        title: 'Categorías',
+        loadComponent: () =>
+          import('./features/categories/categories.component').then((m) => m.CategoriesComponent),
+      },
       { path: 'orders/new', title: 'Nueva orden', loadComponent: placeholder },
       { path: 'orders', title: 'Historial de órdenes', loadComponent: placeholder },
     ],

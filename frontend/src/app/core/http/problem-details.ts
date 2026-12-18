@@ -54,3 +54,8 @@ export function applyServerErrors(form: FormGroup, errors: Record<string, string
 
   return unmatched;
 }
+
+/** 400, 404 and 409 are shown by the component in context; the interceptor does not handle them. */
+export function isContextError(error: unknown): error is HttpErrorResponse {
+  return error instanceof HttpErrorResponse && [400, 404, 409].includes(error.status);
+}
