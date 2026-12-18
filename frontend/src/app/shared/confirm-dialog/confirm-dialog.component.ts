@@ -6,8 +6,6 @@ import { Observable, map } from 'rxjs';
 export interface ConfirmDialogData {
   title: string;
   message: string;
-  confirmText?: string;
-  cancelText?: string;
 }
 
 /** Asks the user to confirm an action. It closes with true (confirmed) or false. */
@@ -18,10 +16,8 @@ export interface ConfirmDialogData {
     <h2 mat-dialog-title>{{ data.title }}</h2>
     <mat-dialog-content>{{ data.message }}</mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button [mat-dialog-close]="false">{{ data.cancelText ?? 'Cancelar' }}</button>
-      <button mat-flat-button [mat-dialog-close]="true" cdkFocusInitial>
-        {{ data.confirmText ?? 'Confirmar' }}
-      </button>
+      <button mat-button [mat-dialog-close]="false">No</button>
+      <button mat-flat-button [mat-dialog-close]="true" cdkFocusInitial>Sí</button>
     </mat-dialog-actions>
   `,
 })

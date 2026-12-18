@@ -88,3 +88,20 @@ export interface OrderDetailDto {
   updatedBy: string | null;
   items: OrderLineDto[];
 }
+
+export interface ProductFilters {
+  name?: string;
+  categoryId?: number;
+  isActive?: boolean;
+  page: number;
+  pageSize: number;
+}
+
+/** Body to create or edit a product. */
+export interface SaveProductRequest {
+  name: string;
+  description: string | null;
+  price: number;
+  stock: number;
+  categoryId: number;
+}

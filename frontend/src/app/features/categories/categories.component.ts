@@ -224,7 +224,6 @@ export class CategoriesComponent {
     confirm(this.dialog, {
       title: deactivate ? 'Desactivar categoría' : 'Activar categoría',
       message: this.confirmMessage(category),
-      confirmText: deactivate ? 'Desactivar' : 'Activar',
     })
       .pipe(
         filter(Boolean),

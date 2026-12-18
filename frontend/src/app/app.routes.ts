@@ -19,8 +19,34 @@ export const routes: Routes = [
     canActivateChild: [authGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'products' },
-      { path: 'products', title: 'Productos', loadComponent: placeholder },
-      { path: 'products/new', title: 'Nuevo producto', canActivate: [adminGuard], loadComponent: placeholder },
+      {
+        path: 'products',
+        title: 'Productos',
+        loadComponent: () =>
+          import('./features/products/product-list.component').then((m) => m.ProductListComponent),
+      },
+      {
+        path: 'products/new',
+        title: 'Nuevo producto',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/products/product-form.component').then((m) => m.ProductFormComponent),
+      },
+      {
+        path: 'products/:id',
+        title: 'Detalle del producto',
+        loadComponent: () =>
+          import('./features/products/product-detail.component').then(
+            (m) => m.ProductDetailComponent,
+          ),
+      },
+      {
+        path: 'products/:id/edit',
+        title: 'Editar producto',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/products/product-form.component').then((m) => m.ProductFormComponent),
+      },
       {
         path: 'categories',
         title: 'Categorías',

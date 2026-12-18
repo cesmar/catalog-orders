@@ -1,13 +1,15 @@
 import { Component, inject, signal } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { filter } from 'rxjs';
 import { CategoriesApiService } from '../../core/api/categories-api.service';
 import { applyServerErrors, isContextError, toProblem } from '../../core/http/problem-details';
 import { CategoryDto } from '../../core/models/api.models';
+import { confirm } from '../../shared/confirm-dialog/confirm-dialog.component';
 import { ToastService } from '../../shared/toast.service';
 
 /** Same length as Cat.Category.Name. */
@@ -75,6 +77,7 @@ export class CategoryFormDialogComponent {
   private readonly dialogRef = inject<MatDialogRef<CategoryFormDialogComponent, CategoryDto>>(MatDialogRef);
   private readonly api = inject(CategoriesApiService);
   private readonly toast = inject(ToastService);
+  private readonly dialog = inject(MatDialog);
 
   protected readonly maxLength = NAME_MAX_LENGTH;
   protected readonly saving = signal(false);
@@ -91,10 +94,21 @@ export class CategoryFormDialogComponent {
       return;
     }
 
+    const { name } = this.form.getRawValue();
+    confirm(this.dialog, {
+      title: this.category ? 'Guardar cambios' : 'Crear categoría',
+      message: this.category
+        ? `¿Guardar los cambios de la categoría "${name}"?`
+        : `¿Crear la categoría "${name}"?`,
+    })
+      .pipe(filter(Boolean))
+      .subscribe(() => this.submit(name));
+  }
+
+  private submit(name: string): void {
     this.saving.set(true);
     this.form.disable();
 
-    const { name } = this.form.getRawValue();
     const request = this.category
       ? this.api.update(this.category.id, name)
       : this.api.create(name);
