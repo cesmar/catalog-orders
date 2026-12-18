@@ -1,4 +1,5 @@
 using CatalogOrders.Application.Abstractions.Results;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using CatalogOrders.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +13,8 @@ public interface IApplicationDbContext
     DbSet<Product> Products { get; }
     DbSet<Order> Orders { get; }
     DbSet<OrderDetail> OrderDetails { get; }
+
+    DatabaseFacade Database { get; }
 
     /// <summary>
     /// Saves the changes. A known database failure (duplicate, constraint) is returned as an <see cref="Error"/>;
