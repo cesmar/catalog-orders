@@ -1,6 +1,7 @@
 using CatalogOrders.Application.Abstractions.Authentication;
 using CatalogOrders.Application.Abstractions.Persistence;
 using CatalogOrders.Application.Abstractions.Results;
+using CatalogOrders.Application.Common.Pagination;
 using CatalogOrders.Domain.Entities;
 using CatalogOrders.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +11,7 @@ namespace CatalogOrders.Application.Orders;
 
 public interface IOrderService
 {
+    Task<Result<PagedResult<OrderListItemDto>>> ListAsync(OrderQuery query, CancellationToken cancellationToken);
     Task<Result<OrderDetailDto>> CreateAsync(CreateOrderRequest request, CancellationToken cancellationToken);
     Task<Result<OrderDetailDto>> GetAsync(int id, CancellationToken cancellationToken);
     Task<Result<OrderDetailDto>> CancelAsync(int id, CancellationToken cancellationToken);
@@ -22,6 +24,40 @@ public sealed class OrderService(
     TimeProvider timeProvider,
     ILogger<OrderService> logger) : IOrderService
 {
+    public async Task<Result<PagedResult<OrderListItemDto>>> ListAsync(
+        OrderQuery query,
+        CancellationToken cancellationToken)
+    {
+        var orders = db.Orders.AsNoTracking();
+
+        // D21: the days are Lima days; From is inclusive and To is exclusive. Uses IX_Order_OrderDate.
+        var (from, to) = LimaDateRange.ToUtcRange(query.DateFrom, query.DateTo);
+
+        if (from is not null)
+            orders = orders.Where(o => o.OrderDate >= from);
+
+        if (to is not null)
+            orders = orders.Where(o => o.OrderDate < to);
+
+        if (query.Status is not null)
+            orders = orders.Where(o => o.Status == query.Status);
+
+        var page = await orders
+            .OrderByDescending(o => o.OrderDate)
+            .ThenByDescending(o => o.Id)
+            .Select(o => new OrderListItemDto(
+                o.Id,
+                o.OrderDate,
+                o.Status,
+                o.Status == OrderStatus.Registered ? "Registrada" : "Anulada",
+                o.Total,
+                o.Details.Count,
+                o.CreatedBy))
+            .ToPagedResultAsync(query, cancellationToken);
+
+        return Result<PagedResult<OrderListItemDto>>.Success(page);
+    }
+
     public async Task<Result<OrderDetailDto>> CreateAsync(
         CreateOrderRequest request,
         CancellationToken cancellationToken)

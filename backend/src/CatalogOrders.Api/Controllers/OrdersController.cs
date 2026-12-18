@@ -10,6 +10,10 @@ namespace CatalogOrders.Api.Controllers;
 [Route("api/orders")]
 public sealed class OrdersController(IOrderService orderService) : ControllerBase
 {
+    [HttpGet]
+    public async Task<IActionResult> List([FromQuery] OrderQuery query, CancellationToken cancellationToken) =>
+        this.ToActionResult(await orderService.ListAsync(query, cancellationToken));
+
     [HttpPost]
     [Authorize(Policy = Policies.OrderWrite)]
     public async Task<IActionResult> Create(CreateOrderRequest request, CancellationToken cancellationToken) =>

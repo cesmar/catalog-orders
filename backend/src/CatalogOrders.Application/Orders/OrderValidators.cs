@@ -1,3 +1,4 @@
+using CatalogOrders.Application.Common.Pagination;
 using FluentValidation;
 
 namespace CatalogOrders.Application.Orders;
@@ -33,5 +34,22 @@ internal sealed class OrderItemRequestValidator : AbstractValidator<OrderItemReq
 
         RuleFor(x => x.Quantity)
             .InclusiveBetween(1, MaxQuantity).WithMessage($"La cantidad debe estar entre 1 y {MaxQuantity}.");
+    }
+}
+
+internal sealed class OrderQueryValidator : AbstractValidator<OrderQuery>
+{
+    public OrderQueryValidator()
+    {
+        Include(new PagedRequestValidator());
+
+        RuleFor(x => x.DateFrom)
+            .Must((query, dateFrom) => dateFrom <= query.DateTo)
+            .When(x => x.DateFrom is not null && x.DateTo is not null)
+            .WithMessage("La fecha inicial no puede ser posterior a la fecha final.");
+
+        RuleFor(x => x.Status)
+            .IsInEnum()
+            .WithMessage("El estado debe ser 1 (Registrada) o 2 (Anulada).");
     }
 }
