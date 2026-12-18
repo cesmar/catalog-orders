@@ -2,6 +2,9 @@
 
   <PropertyGroup>
     <UserSecretsId>f23a0f91-f3c4-4959-bfb9-c75c992f10bd</UserSecretsId>
+    <!-- Comentarios XML para Swagger; 1591: no exigirlos en todo lo público. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

@@ -1,0 +1,95 @@
+# Categorías. Enviar primero "login" y "loginOperator".
+# El id 1 (Computadoras, con productos activos) corresponde al seed en una base recién creada.
+@baseUrl = http://localhost:5080
+
+### Login Admin (200)
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "admin", "password": "Admin123!" }
+
+### Login Operador (200)
+# @name loginOperator
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "operador", "password": "Operador123!" }
+
+### 200: lista paginada, ordenada por nombre
+GET {{baseUrl}}/api/categories
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 200: filtro por nombre y estado
+GET {{baseUrl}}/api/categories?name=comp&isActive=true&page=1&pageSize=5
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 400: pageSize fuera de rango (1 a 50)
+GET {{baseUrl}}/api/categories?pageSize=51
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 200: detalle
+GET {{baseUrl}}/api/categories/1
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 404: no existe
+GET {{baseUrl}}/api/categories/999999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 201: crea una categoría (el nombre lleva la hora para poder repetirlo)
+# @name createCategory
+POST {{baseUrl}}/api/categories
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "Categoria {{$timestamp}}" }
+
+### 200: edita la categoría recién creada
+PUT {{baseUrl}}/api/categories/{{createCategory.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "Categoria editada {{$timestamp}}" }
+
+### 204: desactiva la categoría recién creada (no tiene productos)
+POST {{baseUrl}}/api/categories/{{createCategory.response.body.$.id}}/deactivate
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 204: vuelve a activarla
+POST {{baseUrl}}/api/categories/{{createCategory.response.body.$.id}}/activate
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 409: nombre duplicado
+POST {{baseUrl}}/api/categories
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "Audio" }
+
+### 400: nombre vacío
+POST {{baseUrl}}/api/categories
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "" }
+
+### 400: nombre con espacios al inicio o al final
+POST {{baseUrl}}/api/categories
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": " Con espacios " }
+
+### 409: no se desactiva una categoría con productos activos
+POST {{baseUrl}}/api/categories/1/deactivate
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 403: el Operador no puede crear
+POST {{baseUrl}}/api/categories
+Authorization: Bearer {{loginOperator.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "Sin permiso" }
+
+### 401: sin token
+GET {{baseUrl}}/api/categories

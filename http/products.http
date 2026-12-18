@@ -1,0 +1,103 @@
+# Productos. Enviar primero "login" y "loginOperator".
+# Los ids de categoría corresponden al seed en una base recién creada:
+# 1 = Computadoras (activa), 4 = Descontinuados (inactiva).
+@baseUrl = http://localhost:5080
+
+### Login Admin (200)
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "admin", "password": "Admin123!" }
+
+### Login Operador (200)
+# @name loginOperator
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "operador", "password": "Operador123!" }
+
+### 200: filtros por nombre, categoría y estado, con paginación
+GET {{baseUrl}}/api/products?name=laptop&categoryId=1&isActive=true&page=1&pageSize=2
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 200: solo productos con stock
+GET {{baseUrl}}/api/products?inStock=true&pageSize=50
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 400: pageSize fuera de rango
+GET {{baseUrl}}/api/products?pageSize=51
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 200: detalle con auditoría
+GET {{baseUrl}}/api/products/1
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 404: no existe
+GET {{baseUrl}}/api/products/999999
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 201: crea un producto
+# @name createProduct
+POST {{baseUrl}}/api/products
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "Producto {{$timestamp}}", "description": "Creado desde products.http", "price": 99.90, "stock": 10, "categoryId": 1 }
+
+### 200: edita el producto recién creado (updatedBy = admin)
+PUT {{baseUrl}}/api/products/{{createProduct.response.body.$.id}}
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "Producto editado {{$timestamp}}", "description": "Editado desde products.http", "price": 89.90, "stock": 5, "categoryId": 1 }
+
+### 204: desactiva
+POST {{baseUrl}}/api/products/{{createProduct.response.body.$.id}}/deactivate
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 204: activa
+POST {{baseUrl}}/api/products/{{createProduct.response.body.$.id}}/activate
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 204: lo deja inactivo para no alterar las listas de activos
+POST {{baseUrl}}/api/products/{{createProduct.response.body.$.id}}/deactivate
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 400: errores en price, stock y categoryId
+POST {{baseUrl}}/api/products
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "Invalido", "price": 0, "stock": -1 }
+
+### 400: price, stock y categoryId son obligatorios
+PUT {{baseUrl}}/api/products/1
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "Sin numeros" }
+
+### 400: la categoría no existe
+POST {{baseUrl}}/api/products
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "Sin categoria", "price": 1, "stock": 1, "categoryId": 999999 }
+
+### 409: categoría inactiva (si la 4 se activó a mano, desactivarla antes)
+POST {{baseUrl}}/api/products
+Authorization: Bearer {{login.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "En categoria inactiva", "price": 1, "stock": 1, "categoryId": 4 }
+
+### 403: el Operador no puede crear
+POST {{baseUrl}}/api/products
+Authorization: Bearer {{loginOperator.response.body.$.accessToken}}
+Content-Type: application/json
+
+{ "name": "Sin permiso", "price": 1, "stock": 1, "categoryId": 1 }
+
+### 401: sin token
+GET {{baseUrl}}/api/products

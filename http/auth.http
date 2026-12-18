@@ -1,0 +1,45 @@
+# Autenticación. Requiere la API en marcha y los usuarios de 05_seed_users.sql.
+# Enviar primero "login": las peticiones siguientes reutilizan su token.
+@baseUrl = http://localhost:5080
+
+### 200: token y datos del usuario Admin
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "admin", "password": "Admin123!" }
+
+### 200: token y datos del usuario Operador
+# @name loginOperator
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "operador", "password": "Operador123!" }
+
+### 401: contraseña errónea ("Usuario o contraseña incorrectos")
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "admin", "password": "incorrecta" }
+
+### 401: usuario inexistente, mismo mensaje que la contraseña errónea
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "userName": "nadie", "password": "Admin123!" }
+
+### 400: errores en userName y password
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ }
+
+### 200: usuario actual, leído del token
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{login.response.body.$.accessToken}}
+
+### 401: sin token
+GET {{baseUrl}}/api/auth/me
+
+### 200 "Healthy": no requiere token
+GET {{baseUrl}}/health
