@@ -106,9 +106,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # .env solo existe dentro del runner; nunca se versiona.
-      - name: Create .env from the example
-        run: cp .env.example .env
+      # .env.example trae las variables vacías a propósito (sin secretos en git) y el compose las
+      # exige con `:?`. Aquí se genera un .env con valores aleatorios que solo viven en el runner.
+      # El prefijo "Aa1" cumple la política de contraseñas de SQL Server.
+      - name: Create .env with random values
+        run: |
+          {
+            echo "SA_PASSWORD=Aa1$(openssl rand -hex 16)"
+            echo "APP_DB_PASSWORD=Aa1$(openssl rand -hex 16)"
+            echo "READER_DB_PASSWORD=Aa1$(openssl rand -hex 16)"
+            echo "ORDER_SERVICE_API_KEY=$(openssl rand -hex 32)"
+            echo "JWT_SIGNING_KEY=$(openssl rand -hex 32)"
+          } > .env
 
       - name: Validate compose file
         run: docker compose config --quiet
