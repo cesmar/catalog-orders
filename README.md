@@ -1,5 +1,7 @@
 # Catálogo y órdenes
 
+[![CI](https://github.com/cesmar/catalog-orders/actions/workflows/ci.yml/badge.svg)](https://github.com/cesmar/catalog-orders/actions/workflows/ci.yml)
+
 Reto técnico VIKTALEA: un catálogo de categorías y productos, y el registro de órdenes con control de stock. Tiene una **API principal** (.NET 8), un **servicio interno** (.NET 8) que valida la orden y calcula sus importes, **SQL Server** y un frontend en **Angular**.
 
 ```
@@ -183,9 +185,24 @@ dotnet test backend/CatalogOrders.sln
 
 El **frontend** no tiene pruebas unitarias: se verifica con `npm run build` (en `frontend/`) y con el recorrido manual de `docs/e2e-checklist.md`.
 
+## Integración continua
+
+El workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en cada `push` a `main`, en cada pull request hacia `main` y a pedido desde la pestaña Actions. Tiene tres jobs en paralelo, cada uno en una máquina limpia, sin secretos:
+
+| Job | Qué hace | Duración aprox. |
+|---|---|---|
+| `backend` | `restore`, `build` en Release, pruebas unitarias y pruebas de integración (Testcontainers). Guarda los `.trx` como artefacto `test-results` | 1 min 8 s |
+| `frontend` | `npm ci` y `npm run build` en `frontend/` | 22 s |
+| `docker` | Genera un `.env` aleatorio, valida el compose y construye las imágenes | 40 s |
+
+La corrida completa tarda alrededor de 1 min 15 s. `main` solo acepta cambios por pull request con los tres checks en verde (ruleset `main-protection`: sin push directo ni force push, y la rama debe estar al día).
+
+Para correr lo mismo en local, desde la raíz: `dotnet build backend/CatalogOrders.sln -c Release`, `dotnet test backend/CatalogOrders.sln -c Release --no-build`, `npm ci && npm run build` en `frontend/` y `docker compose build`.
+
 ## Estructura del repositorio
 
 ```
+.github/        Workflow de CI (GitHub Actions)
 backend/        Solución .NET 8
   src/CatalogOrders.Contracts       Contratos entre la API y el servicio interno
   src/CatalogOrders.Domain          Entidades y enums
