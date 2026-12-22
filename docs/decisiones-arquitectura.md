@@ -116,7 +116,7 @@ Base de datos: `db_dev_catalogOrders`. `Order` es palabra reservada: en T-SQL si
 - Autenticación entre servicios con client credentials o mTLS en vez de API key.
 - BD separada para el servicio interno, alimentada por eventos, si el servicio creciera.
 - Control de concurrencia optimista (`rowversion`) al editar productos.
-- **Pipeline de CI:** **hecho después de la entrega (v1.1)**, ver D26. Se dejó fuera de `v1.0` a propósito: era opcional y el tiempo se usó en la prueba desde un clon limpio. Mejoras pendientes del CI: fijar las actions por SHA en vez de `@vN`, lint y pruebas del frontend (hoy solo `npm run build`) y CD (despliegue automático).
+- **Pipeline de CI:** **hecho después de la entrega** (PR #1, 22/12/2026; sin tag nuevo, `v1.0` sigue siendo la versión entregada), ver D26. Se dejó fuera de `v1.0` a propósito: era opcional y el tiempo se usó en la prueba desde un clon limpio. Mejoras pendientes del CI: fijar las actions por SHA en vez de `@vN`, lint y pruebas del frontend (hoy solo `npm run build`) y CD (despliegue automático).
 - **Pruebas del frontend.** Hoy se verifica con `ng build` y con el recorrido manual de `docs/e2e-checklist.md`; no hay pruebas unitarias de componentes ni de extremo a extremo automatizadas.
 - **Cobertura de pruebas de la API.** Las 9 pruebas de integración cubren las reglas críticas (login, permisos y registro de órdenes). Faltan casos de anulación, historial por fechas y los errores de CRUD de catálogo.
 - **Stock mostrado en el registro de órdenes.** El frontend no lo refresca solo mientras se arma la orden: lo corrige el servidor con un 409 y el usuario vuelve a buscar el producto. Es una decisión consciente (S2 y D7 protegen el dato), pero la experiencia podría mejorar.
