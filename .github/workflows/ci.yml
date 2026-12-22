@@ -1,0 +1,126 @@
+# CI de Catalog Orders.
+#
+# IMPORTANTE: los ids y nombres de los jobs (backend, frontend, docker) son los checks
+# obligatorios del ruleset de `main`. Si cambian, hay que actualizar el ruleset o el merge
+# queda bloqueado.
+#
+# No hay filtros `paths` a propósito: un check obligatorio que no corre deja el PR esperando
+# para siempre. No hay secretos: las pruebas de integración generan sus propias claves.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: backend/global.json
+
+      # No se usa `cache: true` de setup-dotnet: exige packages.lock.json y el repo no lo tiene.
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('backend/**/*.csproj', 'backend/Directory.Packages.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Restore
+        run: dotnet restore backend/CatalogOrders.sln
+
+      - name: Build
+        run: dotnet build backend/CatalogOrders.sln -c Release --no-restore
+
+      # Primero las unitarias: fallan rápido y no necesitan Docker.
+      - name: Unit tests
+        run: >
+          dotnet test backend/tests/CatalogOrders.UnitTests
+          -c Release --no-build
+          --logger "trx;LogFileName=unit.trx"
+          --results-directory TestResults
+
+      # Testcontainers usa el Docker que ya trae el runner.
+      - name: Integration tests
+        run: >
+          dotnet test backend/tests/CatalogOrders.IntegrationTests
+          -c Release --no-build
+          --logger "trx;LogFileName=integration.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults
+
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # .env.example trae las variables vacías a propósito (sin secretos en git) y el compose las
+      # exige con `:?`. Aquí se genera un .env con valores aleatorios que solo viven en el runner.
+      # El prefijo "Aa1" cumple la política de contraseñas de SQL Server.
+      - name: Create .env with random values
+        run: |
+          {
+            echo "SA_PASSWORD=Aa1$(openssl rand -hex 16)"
+            echo "APP_DB_PASSWORD=Aa1$(openssl rand -hex 16)"
+            echo "READER_DB_PASSWORD=Aa1$(openssl rand -hex 16)"
+            echo "ORDER_SERVICE_API_KEY=$(openssl rand -hex 32)"
+            echo "JWT_SIGNING_KEY=$(openssl rand -hex 32)"
+          } > .env
+
+      - name: Validate compose file
+        run: docker compose config --quiet
+
+      - name: Build images
+        run: docker compose build

@@ -30,6 +30,7 @@ Referencias: Api -> Application, Infrastructure, Contracts · Infrastructure -> 
 - Run servicio interno: `dotnet run --project backend/src/OrderProcessing.Service` (http://localhost:5090)
 - Test: `dotnet test backend/CatalogOrders.sln` (integración requiere Docker)
 - Compose: `docker compose up --build` · reset: `docker compose down -v`
+- CI: `.github/workflows/ci.yml` (jobs `backend`, `frontend`, `docker`; son los checks obligatorios del ruleset de `main`). Lo mismo en local, desde la raíz: `dotnet build backend/CatalogOrders.sln -c Release` · `dotnet test backend/CatalogOrders.sln -c Release --no-build` · `npm ci && npm run build` en `frontend/` · `docker compose build`
 
 ## Convenciones
 
@@ -48,3 +49,4 @@ Referencias: Api -> Application, Infrastructure, Contracts · Infrastructure -> 
 3. Al terminar cada sección, detenerse y listar lo hecho y cómo verificarlo. El usuario ejecuta, revisa y hace el commit. No hacer commits.
 4. Si el documento del bloque choca con el de decisiones, preguntar; no decidir solo.
 5. Nada de secretos en archivos versionados: connection strings, API key y clave JWT van en `user-secrets` (local) o `.env` (Docker). Solo se versiona `.env.example`.
+6. Todo cambio, incluidos los de docs, va en una rama con PR. Nunca push directo a `main`. No fusionar PR ni activar auto-merge sin orden del usuario.
