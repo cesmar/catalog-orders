@@ -2,6 +2,8 @@
 
 Instrucciones para Claude Code. Reto VIKTALEA, versión 1.1 — 21/12/2026 (después de la entrega `v1.0`).
 
+**Estado: cerrado el 22/12/2026.** PR #1 fusionado con merge commit (`1b44598`), checks `backend`, `frontend` y `docker` en verde en la corrida de `main` y la insignia del README en verde. Ruleset `main-protection` activo; el push directo a `main` fue rechazado (GH013). **No se creó el tag `v1.1`** (decisión de Carlos: el tag se reserva para el próximo entregable, como el despliegue); `v1.0` sigue en `02558ed`. Duraciones medidas: `backend` 1 min 8 s, `frontend` 22 s, `docker` 40 s. Corrección durante la ejecución: el job `docker` genera un `.env` aleatorio, porque `.env.example` va vacío y el compose exige las variables.
+
 Cambios v1.1: **no se hace push ni merge a `main`** mientras Viktalea no responda. El PR queda abierto y la sección D se divide en D1 (ahora) y D2 (después de la respuesta). Se trabaja en el mismo repositorio, no en un fork.
 Tiempo estimado: 1 a 2 h, contando un par de corridas fallidas en Actions. Referencia obligatoria: `docs/decisiones-arquitectura.md` (D22, secciones 7 y 9), `docs/bloque-5-pruebas.md` y `CLAUDE.md`.
 
@@ -138,7 +140,7 @@ Se hace después de la primera corrida en verde, porque GitHub solo ofrece como 
 1. En el PR, **Enable auto-merge** (método *Squash and merge* o *Create a merge commit*, el que Carlos prefiera). Si los checks están verdes, se fusiona al momento y la rama se borra sola. Si `main` no cambió desde que se abrió el PR, no hace falta actualizar la rama.
 2. En local: `git switch main`, `git pull` y `git branch -d ci/github-actions`.
 3. **Probar la regla:** `git commit --allow-empty -m "test: direct push"` y `git push origin main`. Debe ser rechazado con un mensaje que menciona el ruleset. Después, deshacer el commit local con `git reset --hard origin/main`.
-4. **Tag:** `git tag -a v1.1 -m "CI con GitHub Actions y protección de main"` y `git push origin v1.1`. El ruleset protege ramas, no tags, así que este push pasa.
+4. **Tag (omitido, ver el estado al inicio):** `git tag -a v1.1 -m "CI con GitHub Actions y protección de main"` y `git push origin v1.1`. El ruleset protege ramas, no tags, así que este push pasa.
 
 **Verificación D2:**
 1. La pestaña Actions muestra la corrida del `push` a `main` (la del merge) en verde.
